@@ -45,6 +45,14 @@ export type BaseHttpServerOptionSession = {
     secret: string;
 
     /**
+     * Name of the session cookie. Defaults to express-session's `connect.sid`
+     * when omitted. Set a unique name when several apps run under the same host
+     * name: browsers do not separate cookies by port, so two apps with the
+     * default name overwrite each other's session (e.g. on localhost).
+     */
+    cookie_name?: string;
+
+    /**
      * SameSite attribute for the session cookie. Defaults to `'lax'` when
      * omitted — this blocks the cookie from riding cross-site POST requests
      * (CSRF defence) while still allowing top-level navigation. Set `'strict'`
@@ -290,6 +298,7 @@ export class BaseHttpServer {
     protected _initSession(): void {
         if (this._session) {
             this._sessionParser = session({
+                name: this._session.cookie_name,
                 secret: this._session.secret,
                 proxy: true,
                 resave: true,

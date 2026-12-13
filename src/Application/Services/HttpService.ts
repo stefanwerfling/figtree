@@ -136,6 +136,7 @@ export class HttpService extends ServiceAbstract {
             let session_secret = uuid();
             let session_cookie_path = '/';
             let session_cookie_max_age = 6000000;
+            let session_cookie_name: string|undefined;
 
             if (tConfig.httpserver) {
                 if (tConfig.httpserver.port) {
@@ -157,6 +158,10 @@ export class HttpService extends ServiceAbstract {
 
                     if (tConfig.httpserver.session.cookie_max_age) {
                         session_cookie_max_age = tConfig.httpserver.session.cookie_max_age;
+                    }
+
+                    if (tConfig.httpserver.session.cookie_name) {
+                        session_cookie_name = tConfig.httpserver.session.cookie_name;
                     }
                 }
 
@@ -187,6 +192,7 @@ export class HttpService extends ServiceAbstract {
                 session: {
                     secret: session_secret,
                     cookie_path: session_cookie_path,
+                    cookie_name: session_cookie_name,
                     ssl_path: ssl_path,
                     max_age: session_cookie_max_age
                 },

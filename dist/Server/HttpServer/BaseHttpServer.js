@@ -65,6 +65,7 @@ export class BaseHttpServer {
     _initSession() {
         if (this._session) {
             this._sessionParser = session({
+                name: this._session.cookie_name,
                 secret: this._session.secret,
                 proxy: true,
                 resave: true,
