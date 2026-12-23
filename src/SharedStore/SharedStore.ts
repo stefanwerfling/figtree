@@ -7,6 +7,16 @@ import {ClusterLease, ClusterLeaseOptions} from '../Cluster/ClusterLease.js';
 export type SharedStoreSubscriber<T = any> = (message: T) => void | Promise<void>;
 
 /**
+ * Result of an atomic `SharedStore.increment()`.
+ */
+export type SharedStoreCounter = {
+    /** Counter value after the increment. */
+    count: number;
+    /** Absolute expiry of the current window (epoch milliseconds). */
+    resetAt: number;
+};
+
+/**
  * Abstract shared store
  */
 export abstract class SharedStore {
@@ -64,6 +74,29 @@ export abstract class SharedStore {
      * @return {string[]}
      */
     public abstract keys(prefix?: string): Promise<string[]>;
+
+    /**
+     * Atomically increment a fixed-window counter — cluster-wide (and across
+     * hosts with the Redis implementation). The first increment creates the key
+     * with value 1 and a TTL of `windowMs`; later increments within the window
+     * do NOT extend the TTL. When the window has expired the counter starts
+     * again at 1.
+     *
+     * Intended for rate limiting, where read-modify-write via get()/set() would
+     * lose concurrent hits.
+     *
+     * @param {string} key
+     * @param {number} windowMs Window length in milliseconds (must be > 0).
+     * @return {SharedStoreCounter}
+     */
+    public abstract increment(key: string, windowMs: number): Promise<SharedStoreCounter>;
+
+    /**
+     * Atomically decrement a counter created by `increment()`. Never goes below
+     * 0, keeps the remaining TTL, and is a no-op when the key does not exist.
+     * @param {string} key
+     */
+    public abstract decrement(key: string): Promise<void>;
 
     /**
      * Publish a message to all subscribers of a channel — across all workers

@@ -45,6 +45,7 @@ export { ClusterRegistry } from './Cluster/ClusterRegistry.js';
 export { ClusterLease } from './Cluster/ClusterLease.js';
 export { ClusterLeader } from './Cluster/ClusterLeader.js';
 export { setupClusterRegistryFromConfig } from './Cluster/setupClusterRegistry.js';
+export { getClusterSharedStore } from './Cluster/getClusterSharedStore.js';
 export { Message as RawMessage } from './Server/RawServer/Base/Message.js';
 export { Server as RawServer } from './Server/RawServer/Server.js';
 export { Client as RawClient } from './Server/RawServer/Client/Client.js';
@@ -54,6 +55,8 @@ export { DefaultRouteCheckUserIsLogin, DefaultRouteCheckUserIsLoginACL } from '.
 export { DefaultRoute } from './Server/HttpServer/Routes/DefaultRoute.js';
 export { createBruteForceProtection } from './Server/HttpServer/Routes/BruteForceProtection.js';
 export { Session } from './Server/HttpServer/Session.js';
+export { SharedStoreSessionStore } from './Server/HttpServer/SharedStoreSessionStore.js';
+export { SharedStoreRateLimitStore } from './Server/HttpServer/SharedStoreRateLimitStore.js';
 export { HttpRouteLoader } from './Server/HttpServer/HttpRouteLoader.js';
 export { BaseHttpServer } from './Server/HttpServer/BaseHttpServer.js';
 export { HttpServer } from './Server/HttpServer/HttpServer.js';

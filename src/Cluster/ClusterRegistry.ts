@@ -128,6 +128,16 @@ export class ClusterRegistry {
     }
 
     /**
+     * Return the SharedStore backing this registry. Other cluster-aware
+     * subsystems (session store, rate limiter) reuse it so they share the same
+     * IPC/Redis backend without separate configuration.
+     * @return {SharedStore}
+     */
+    public getStore(): SharedStore {
+        return this._store;
+    }
+
+    /**
      * Register a publishable. Subsequent heartbeats will include it.
      * Registering the same object twice is a no-op.
      * @param {ClusterPublishable} item

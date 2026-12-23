@@ -1,4 +1,4 @@
-import rateLimit, {RateLimitRequestHandler} from 'express-rate-limit';
+import rateLimit, {RateLimitRequestHandler, Store} from 'express-rate-limit';
 import helmet from 'helmet';
 import {Request, Response} from 'express';
 import fs from 'node:fs/promises';
@@ -10,6 +10,7 @@ import {Logger} from '../../Logger/Logger.js';
 import {DirHelper} from '../../Utils/DirHelper.js';
 import {BaseHttpCertKey, BaseHttpServer, BaseHttpServerOptionCrypt} from './BaseHttpServer.js';
 import {Session} from './Session.js';
+import {SharedStoreRateLimitStore} from './SharedStoreRateLimitStore.js';
 
 /**
  * HttpServer
@@ -40,6 +41,7 @@ export class HttpServer extends BaseHttpServer {
 
         this._limiter = rateLimit({
             windowMs: 15 * 60 * 1000,
+            store: this._limiterStore(),
             legacyHeaders: false,
             standardHeaders: 'draft-8',
             skip: async(request): Promise<boolean> => {
@@ -68,6 +70,18 @@ export class HttpServer extends BaseHttpServer {
      */
     protected _limiterPaths(): string[] {
         return ['/json/'];
+    }
+
+    /**
+     * Hit-counter store for the rate limiter. Default: `SharedStoreRateLimitStore`
+     * with prefix `rl:http:` — cluster-wide counters when a cluster SharedStore
+     * is set up, in-process MemoryStore otherwise. Override in a subclass to
+     * plug in a different express-rate-limit store.
+     * @return {Store}
+     * @protected
+     */
+    protected _limiterStore(): Store {
+        return new SharedStoreRateLimitStore({prefix: 'rl:http:'});
     }
 
     /**

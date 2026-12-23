@@ -1,5 +1,5 @@
 import csurf from 'csurf';
-import {DefaultReturn, StatusCodes} from 'figtree-schemas';
+import {ConfigBackendOptions, DefaultReturn, StatusCodes} from 'figtree-schemas';
 import fs from 'node:fs/promises';
 import https from 'https';
 import * as http from 'node:http';
@@ -7,12 +7,15 @@ import express, {Application, NextFunction, Request, Response} from 'express';
 import bodyParser from 'body-parser';
 import cookieParser from 'cookie-parser';
 import session, {Store} from 'express-session';
+import {getClusterSharedStore} from '../../Cluster/getClusterSharedStore.js';
+import {ConfigBackend} from '../../Config/ConfigBackend.js';
 import {PemHelper} from '../../Crypto/PemHelper.js';
 import {Logger} from '../../Logger/Logger.js';
 import {PluginManager} from '../../Plugins/PluginManager.js';
 import {FileHelper} from '../../Utils/FileHelper.js';
 import {HttpMiddlewareProviders} from './HttpMiddlewareProviders.js';
 import {IDefaultRoute} from './Routes/IDefaultRoute.js';
+import {SharedStoreSessionStore} from './SharedStoreSessionStore.js';
 import {ITlsClientError} from './Tls/ITlsClientError.js';
 import {ITlsSocket} from './Tls/ITlsSocket.js';
 
@@ -409,8 +412,12 @@ export class BaseHttpServer {
 
     /**
      * Return the session store.
-     * Default is MemoryStore — sessions are lost on restart and memory grows unbounded in long-running servers.
-     * Override in a subclass to use a persistent store (e.g. Redis via connect-redis, or connect-pg-simple for PostgreSQL).
+     *
+     * When a cluster SharedStore is set up (`setupClusterRegistryFromConfig()`
+     * ran before this server's `setup()`), a `SharedStoreSessionStore` is used,
+     * so sessions are shared by all workers (IPC) or all hosts (Redis).
+     * Otherwise MemoryStore — sessions are lost on restart and memory grows unbounded in long-running servers.
+     * Override in a subclass to use a different persistent store (e.g. connect-pg-simple for PostgreSQL).
      *
      * @example
      * protected _getSessionStore(): Store {
@@ -422,6 +429,23 @@ export class BaseHttpServer {
      * @return {Store}
      */
     protected _getSessionStore(): Store {
+        const sharedStore = getClusterSharedStore();
+
+        if (sharedStore) {
+            Logger.getLogger().info('BaseHttpServer::_getSessionStore: using cluster SharedStore for sessions.');
+            return new SharedStoreSessionStore(sharedStore);
+        }
+
+        const config = ConfigBackend.getInstance().get() as ConfigBackendOptions | null;
+
+        if (config?.cluster?.enabled) {
+            Logger.getLogger().warn(
+                'BaseHttpServer::_getSessionStore: cluster.enabled=true but no cluster SharedStore is set up — ' +
+                'falling back to MemoryStore (sessions are NOT shared between workers). ' +
+                'Call setupClusterRegistryFromConfig() before adding the HttpService.'
+            );
+        }
+
         return new session.MemoryStore();
     }
 

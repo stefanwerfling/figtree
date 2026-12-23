@@ -18,6 +18,7 @@ export declare class ClusterRegistry {
     private _timer;
     private _running;
     constructor(store: SharedStore, options?: ClusterRegistryOptions);
+    getStore(): SharedStore;
     register(item: ClusterPublishable): void;
     unregister(item: ClusterPublishable): Promise<void>;
     start(): Promise<void>;

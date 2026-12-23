@@ -80,7 +80,7 @@ export class Login extends DefaultRoute {
             },
             {
                 description: 'Login user and write session data',
-                parser: createBruteForceProtection({ limit: 10 }),
+                parser: createBruteForceProtection({ name: 'login', limit: 10 }),
                 bodySchema: SchemaLoginRequest,
                 responseBodySchema: SchemaDefaultReturn,
                 sessionSchema: SchemaSessionData

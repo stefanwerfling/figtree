@@ -7,11 +7,14 @@ import express from 'express';
 import bodyParser from 'body-parser';
 import cookieParser from 'cookie-parser';
 import session from 'express-session';
+import { getClusterSharedStore } from '../../Cluster/getClusterSharedStore.js';
+import { ConfigBackend } from '../../Config/ConfigBackend.js';
 import { PemHelper } from '../../Crypto/PemHelper.js';
 import { Logger } from '../../Logger/Logger.js';
 import { PluginManager } from '../../Plugins/PluginManager.js';
 import { FileHelper } from '../../Utils/FileHelper.js';
 import { HttpMiddlewareProviders } from './HttpMiddlewareProviders.js';
+import { SharedStoreSessionStore } from './SharedStoreSessionStore.js';
 export class BaseHttpServer {
     static _listenHost = 'localhost';
     static setListenHost(host) {
@@ -136,6 +139,17 @@ export class BaseHttpServer {
         }
     }
     _getSessionStore() {
+        const sharedStore = getClusterSharedStore();
+        if (sharedStore) {
+            Logger.getLogger().info('BaseHttpServer::_getSessionStore: using cluster SharedStore for sessions.');
+            return new SharedStoreSessionStore(sharedStore);
+        }
+        const config = ConfigBackend.getInstance().get();
+        if (config?.cluster?.enabled) {
+            Logger.getLogger().warn('BaseHttpServer::_getSessionStore: cluster.enabled=true but no cluster SharedStore is set up — ' +
+                'falling back to MemoryStore (sessions are NOT shared between workers). ' +
+                'Call setupClusterRegistryFromConfig() before adding the HttpService.');
+        }
         return new session.MemoryStore();
     }
     async setup() {

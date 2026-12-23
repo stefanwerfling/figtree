@@ -1,14 +1,17 @@
 import { ClusterLease, ClusterLeaseOptions } from '../Cluster/ClusterLease.js';
-import { SharedStore, SharedStoreSubscriber } from './SharedStore.js';
+import { SharedStore, SharedStoreCounter, SharedStoreSubscriber } from './SharedStore.js';
 export declare class IPCSharedStore extends SharedStore {
     private _store;
     private _ttlTimers;
+    private _expiresAt;
     private _subscribers;
     init(): Promise<void>;
     private _handlePrimaryMessage;
     private _setIfAbsentLocal;
     private _compareAndSetLocal;
     private _deleteIfEqualLocal;
+    private _incrementLocal;
+    private _decrementLocal;
     private _setLocal;
     private _deleteLocal;
     private _clearLocal;
@@ -20,6 +23,8 @@ export declare class IPCSharedStore extends SharedStore {
     has(key: string): Promise<boolean>;
     clear(): Promise<void>;
     keys(prefix?: string): Promise<string[]>;
+    increment(key: string, windowMs: number): Promise<SharedStoreCounter>;
+    decrement(key: string): Promise<void>;
     publish<T = any>(channel: string, message: T): Promise<void>;
     subscribe<T = any>(channel: string, callback: SharedStoreSubscriber<T>): Promise<void>;
     unsubscribe<T = any>(channel: string, callback?: SharedStoreSubscriber<T>): Promise<void>;

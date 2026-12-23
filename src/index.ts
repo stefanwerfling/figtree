@@ -67,7 +67,7 @@ export {QdrantDbCollectionLoader} from './Db/QdrantDb/QdrantDbCollectionLoader.j
 export {QdrantDbClientOptions, QdrantDbClient} from './Db/QdrantDb/QdrantDbClient.js';
 
 // SharedStore ---------------------------------------------------------------------------------------------------------
-export {SharedStore, SharedStoreSubscriber} from './SharedStore/SharedStore.js';
+export {SharedStore, SharedStoreCounter, SharedStoreSubscriber} from './SharedStore/SharedStore.js';
 export {IPCSharedStore} from './SharedStore/IPCSharedStore.js';
 export {RedisSharedStore} from './SharedStore/RedisSharedStore.js';
 
@@ -81,6 +81,7 @@ export {
     SetupClusterRegistryOptions,
     SetupClusterRegistryResult
 } from './Cluster/setupClusterRegistry.js';
+export {getClusterSharedStore} from './Cluster/getClusterSharedStore.js';
 
 // Raw Server ----------------------------------------------------------------------------------------------------------
 export {Message as RawMessage} from './Server/RawServer/Base/Message.js';
@@ -105,6 +106,8 @@ export {BruteForceProtectionOptions, createBruteForceProtection} from './Server/
 export {ITlsClientError} from './Server/HttpServer/Tls/ITlsClientError.js';
 export {ITlsSocket} from './Server/HttpServer/Tls/ITlsSocket.js';
 export {Session} from './Server/HttpServer/Session.js';
+export {SharedStoreSessionStore, SharedStoreSessionStoreOptions} from './Server/HttpServer/SharedStoreSessionStore.js';
+export {SharedStoreRateLimitStore, SharedStoreRateLimitStoreOptions} from './Server/HttpServer/SharedStoreRateLimitStore.js';
 export {HttpRouteLoader, HttpRouteLoaderType} from './Server/HttpServer/HttpRouteLoader.js';
 export {
     BaseHttpCertKey,

@@ -9,6 +9,7 @@ import { Logger } from '../../Logger/Logger.js';
 import { DirHelper } from '../../Utils/DirHelper.js';
 import { BaseHttpServer } from './BaseHttpServer.js';
 import { Session } from './Session.js';
+import { SharedStoreRateLimitStore } from './SharedStoreRateLimitStore.js';
 export class HttpServer extends BaseHttpServer {
     _limiter = null;
     _initExpressUsePre() {
@@ -22,6 +23,7 @@ export class HttpServer extends BaseHttpServer {
         }));
         this._limiter = rateLimit({
             windowMs: 15 * 60 * 1000,
+            store: this._limiterStore(),
             legacyHeaders: false,
             standardHeaders: 'draft-8',
             skip: async (request) => {
@@ -40,6 +42,9 @@ export class HttpServer extends BaseHttpServer {
     }
     _limiterPaths() {
         return ['/json/'];
+    }
+    _limiterStore() {
+        return new SharedStoreRateLimitStore({ prefix: 'rl:http:' });
     }
     _getCspDirectives() {
         return {

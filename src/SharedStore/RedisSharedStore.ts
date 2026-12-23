@@ -2,7 +2,7 @@ import {ClusterLease, ClusterLeaseOptions} from '../Cluster/ClusterLease.js';
 import {RedisClient} from '../Db/RedisDb/RedisClient.js';
 import {Logger} from '../Logger/Logger.js';
 import {RedisLease} from './RedisLease.js';
-import {SharedStore, SharedStoreSubscriber} from './SharedStore.js';
+import {SharedStore, SharedStoreCounter, SharedStoreSubscriber} from './SharedStore.js';
 
 /**
  * RedisSharedStore
@@ -75,6 +75,29 @@ export class RedisSharedStore extends SharedStore {
      */
     public async set<T = any>(key: string, value: T, ttlMs?: number): Promise<void> {
         return this._client.set(key, value, this._namespace, ttlMs);
+    }
+
+    /**
+     * Atomic fixed-window increment (Lua: INCR + PEXPIRE on first hit).
+     * @param {string} key
+     * @param {number} windowMs
+     * @return {SharedStoreCounter}
+     */
+    public async increment(key: string, windowMs: number): Promise<SharedStoreCounter> {
+        const res = await this._client.increment(key, windowMs, this._namespace);
+
+        return {
+            count: res.count,
+            resetAt: Date.now() + Math.max(0, res.ttlMs)
+        };
+    }
+
+    /**
+     * Atomic decrement (floor 0), keeps the TTL.
+     * @param {string} key
+     */
+    public async decrement(key: string): Promise<void> {
+        return this._client.decrement(key, this._namespace);
     }
 
     /**

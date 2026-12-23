@@ -2,7 +2,7 @@ import cluster, {Worker} from 'cluster';
 import {ClusterLease, ClusterLeaseOptions} from '../Cluster/ClusterLease.js';
 import {Logger} from '../Logger/Logger.js';
 import {IPCLease} from './IPCLease.js';
-import {SharedStore, SharedStoreSubscriber} from './SharedStore.js';
+import {SharedStore, SharedStoreCounter, SharedStoreSubscriber} from './SharedStore.js';
 
 /**
  * IPC message envelope used by IPCSharedStore.
@@ -34,6 +34,13 @@ export class IPCSharedStore extends SharedStore {
      * @private
      */
     private _ttlTimers = new Map<string, NodeJS.Timeout>();
+
+    /**
+     * Absolute expiry (epoch ms) per key with a TTL (master only) — needed to
+     * report `resetAt` from increment().
+     * @private
+     */
+    private _expiresAt = new Map<string, number>();
 
     /**
      * Local pub/sub subscribers — channel name → set of callbacks for THIS process.
@@ -136,6 +143,18 @@ export class IPCSharedStore extends SharedStore {
                 });
                 break;
 
+            case 'increment':
+                worker.send({
+                    type: 'incrementResponse',
+                    requestId: msg.requestId,
+                    value: this._incrementLocal(msg.key as string, msg.ttlMs as number)
+                });
+                break;
+
+            case 'decrement':
+                this._decrementLocal(msg.key as string);
+                break;
+
             case 'publish':
                 this._fanOutPublish(msg.channel as string, msg.value);
                 break;
@@ -210,6 +229,50 @@ export class IPCSharedStore extends SharedStore {
     }
 
     /**
+     * Master-only: atomic fixed-window increment. Creates the key with value 1
+     * and TTL `windowMs` when absent (or expired); otherwise increments without
+     * touching the TTL.
+     * @param {string} key
+     * @param {number} windowMs
+     * @return {SharedStoreCounter}
+     * @private
+     */
+    private _incrementLocal(key: string, windowMs: number): SharedStoreCounter {
+        const current = this._store.get(key);
+        const expiresAt = this._expiresAt.get(key);
+
+        if (typeof current !== 'number' || expiresAt === undefined) {
+            this._setLocal(key, 1, windowMs);
+
+            return {
+                count: 1,
+                resetAt: this._expiresAt.get(key) ?? Date.now() + windowMs
+            };
+        }
+
+        const next = current + 1;
+        this._store.set(key, next);
+
+        return {
+            count: next,
+            resetAt: expiresAt
+        };
+    }
+
+    /**
+     * Master-only: decrement a counter (floor 0), keeping its TTL.
+     * @param {string} key
+     * @private
+     */
+    private _decrementLocal(key: string): void {
+        const current = this._store.get(key);
+
+        if (typeof current === 'number' && current > 0) {
+            this._store.set(key, current - 1);
+        }
+    }
+
+    /**
      * Master-only: write to the local map and schedule TTL expiry if requested.
      * @param {string} key
      * @param {any} value
@@ -226,12 +289,16 @@ export class IPCSharedStore extends SharedStore {
             this._ttlTimers.delete(key);
         }
 
+        this._expiresAt.delete(key);
+
         if (ttlMs && ttlMs > 0) {
             const timer = setTimeout(() => {
                 this._store.delete(key);
                 this._ttlTimers.delete(key);
+                this._expiresAt.delete(key);
             }, ttlMs);
             this._ttlTimers.set(key, timer);
+            this._expiresAt.set(key, Date.now() + ttlMs);
         }
     }
 
@@ -242,6 +309,7 @@ export class IPCSharedStore extends SharedStore {
      */
     private _deleteLocal(key: string): void {
         this._store.delete(key);
+        this._expiresAt.delete(key);
 
         const timer = this._ttlTimers.get(key);
 
@@ -261,6 +329,7 @@ export class IPCSharedStore extends SharedStore {
         }
 
         this._ttlTimers.clear();
+        this._expiresAt.clear();
         this._store.clear();
     }
 
@@ -372,6 +441,32 @@ export class IPCSharedStore extends SharedStore {
         }
 
         return this._sendAndWait<string[]>('keys', { prefix: prefix });
+    }
+
+    /**
+     * Atomic fixed-window increment (serialized through the master process).
+     * @param {string} key
+     * @param {number} windowMs
+     * @return {SharedStoreCounter}
+     */
+    public async increment(key: string, windowMs: number): Promise<SharedStoreCounter> {
+        if (cluster.isPrimary) {
+            return this._incrementLocal(key, windowMs);
+        }
+
+        return this._sendAndWait<SharedStoreCounter>('increment', { key: key, ttlMs: windowMs });
+    }
+
+    /**
+     * Decrement a counter (floor 0), keeping its TTL.
+     * @param {string} key
+     */
+    public async decrement(key: string): Promise<void> {
+        if (cluster.isPrimary) {
+            this._decrementLocal(key);
+        } else {
+            process.send?.({ type: 'decrement', key: key });
+        }
     }
 
     /**

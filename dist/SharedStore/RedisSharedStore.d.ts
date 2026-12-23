@@ -1,6 +1,6 @@
 import { ClusterLease, ClusterLeaseOptions } from '../Cluster/ClusterLease.js';
 import { RedisClient } from '../Db/RedisDb/RedisClient.js';
-import { SharedStore, SharedStoreSubscriber } from './SharedStore.js';
+import { SharedStore, SharedStoreCounter, SharedStoreSubscriber } from './SharedStore.js';
 export declare class RedisSharedStore extends SharedStore {
     private readonly _client;
     private readonly _namespace;
@@ -10,6 +10,8 @@ export declare class RedisSharedStore extends SharedStore {
     init(): Promise<void>;
     get<T = any>(key: string): Promise<T | undefined>;
     set<T = any>(key: string, value: T, ttlMs?: number): Promise<void>;
+    increment(key: string, windowMs: number): Promise<SharedStoreCounter>;
+    decrement(key: string): Promise<void>;
     keys(prefix?: string): Promise<string[]>;
     has(key: string): Promise<boolean>;
     delete(key: string): Promise<void>;

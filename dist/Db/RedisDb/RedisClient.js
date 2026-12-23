@@ -173,6 +173,34 @@ export class RedisClient {
         });
         return result === 1;
     }
+    async increment(key, windowMs, namespace) {
+        const rkey = this._buildKey(key, namespace);
+        const script = 'local c = redis.call("incr", KEYS[1]) ' +
+            'local t = redis.call("pttl", KEYS[1]) ' +
+            'if c == 1 or t < 0 then ' +
+            'redis.call("pexpire", KEYS[1], tonumber(ARGV[1])) ' +
+            't = tonumber(ARGV[1]) ' +
+            'end ' +
+            'return {c, t}';
+        const result = await this._client.eval(script, {
+            keys: [rkey],
+            arguments: [String(windowMs)]
+        });
+        return {
+            count: Number(result[0]),
+            ttlMs: Number(result[1])
+        };
+    }
+    async decrement(key, namespace) {
+        const rkey = this._buildKey(key, namespace);
+        const script = 'local v = tonumber(redis.call("get", KEYS[1]) or "0") ' +
+            'if v and v > 0 then redis.call("decr", KEYS[1]) end ' +
+            'return 0';
+        await this._client.eval(script, {
+            keys: [rkey],
+            arguments: []
+        });
+    }
     async scanKeys(pattern) {
         if (!this.isConnected()) {
             return [];

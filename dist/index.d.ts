@@ -39,7 +39,7 @@ export { ChromaDbClientOptions, ChromaDbClient } from './Db/ChromaDb/ChromaDbCli
 export { QdrantDbCollection, QdrantDbCollectionOptions, QdrantDistance, QdrantPoint, QdrantHit } from './Db/QdrantDb/QdrantDbCollection.js';
 export { QdrantDbCollectionLoader } from './Db/QdrantDb/QdrantDbCollectionLoader.js';
 export { QdrantDbClientOptions, QdrantDbClient } from './Db/QdrantDb/QdrantDbClient.js';
-export { SharedStore, SharedStoreSubscriber } from './SharedStore/SharedStore.js';
+export { SharedStore, SharedStoreCounter, SharedStoreSubscriber } from './SharedStore/SharedStore.js';
 export { IPCSharedStore } from './SharedStore/IPCSharedStore.js';
 export { RedisSharedStore } from './SharedStore/RedisSharedStore.js';
 export { ClusterPublishable } from './Cluster/ClusterPublishable.js';
@@ -47,6 +47,7 @@ export { ClusterRegistry, ClusterRegistryOptions } from './Cluster/ClusterRegist
 export { ClusterLease, ClusterLeaseOptions } from './Cluster/ClusterLease.js';
 export { ClusterLeader, ClusterLeaderOptions, ClusterLeaderCallback } from './Cluster/ClusterLeader.js';
 export { setupClusterRegistryFromConfig, SetupClusterRegistryOptions, SetupClusterRegistryResult } from './Cluster/setupClusterRegistry.js';
+export { getClusterSharedStore } from './Cluster/getClusterSharedStore.js';
 export { Message as RawMessage } from './Server/RawServer/Base/Message.js';
 export { Server as RawServer } from './Server/RawServer/Server.js';
 export { Client as RawClient } from './Server/RawServer/Client/Client.js';
@@ -59,6 +60,8 @@ export { BruteForceProtectionOptions, createBruteForceProtection } from './Serve
 export { ITlsClientError } from './Server/HttpServer/Tls/ITlsClientError.js';
 export { ITlsSocket } from './Server/HttpServer/Tls/ITlsSocket.js';
 export { Session } from './Server/HttpServer/Session.js';
+export { SharedStoreSessionStore, SharedStoreSessionStoreOptions } from './Server/HttpServer/SharedStoreSessionStore.js';
+export { SharedStoreRateLimitStore, SharedStoreRateLimitStoreOptions } from './Server/HttpServer/SharedStoreRateLimitStore.js';
 export { HttpRouteLoader, HttpRouteLoaderType } from './Server/HttpServer/HttpRouteLoader.js';
 export { BaseHttpCertKey, BaseHttpServerOptionCrypt, BaseHttpServerOptionSession, BaseHttpServerOptionProxy, BaseHttpServerOptionCsrf, BaseHttpServerOptions, BaseHttpServer } from './Server/HttpServer/BaseHttpServer.js';
 export { HttpServer } from './Server/HttpServer/HttpServer.js';

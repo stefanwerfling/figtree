@@ -29,6 +29,11 @@ export declare class RedisClient {
     setIfAbsent<T = any>(key: string, value: T, namespace?: string, ttlMs?: number): Promise<boolean>;
     compareAndSet<T = any>(key: string, expected: T, next: T, namespace?: string, ttlMs?: number): Promise<boolean>;
     deleteIfEqual<T = any>(key: string, expected: T, namespace?: string): Promise<boolean>;
+    increment(key: string, windowMs: number, namespace?: string): Promise<{
+        count: number;
+        ttlMs: number;
+    }>;
+    decrement(key: string, namespace?: string): Promise<void>;
     scanKeys(pattern: string): Promise<string[]>;
     delete(key: string, namespace?: string): Promise<void>;
     unlink(key: string, namespace?: string): Promise<void>;

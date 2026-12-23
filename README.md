@@ -271,13 +271,24 @@ this._post(
     false,
     loginHandler,
     {
-        parser: createBruteForceProtection({ limit: 10, windowMs: 15 * 60 * 1000 }),
+        parser: createBruteForceProtection({ name: 'login', limit: 10, windowMs: 15 * 60 * 1000 }),
         bodySchema: SchemaLoginRequest,
         responseBodySchema: SchemaDefaultReturn,
         sessionSchema: SchemaSessionData
     }
 );
 ```
+
+| Option | Description |
+|---|---|
+| `limit` | Max requests per window (default `10`) |
+| `windowMs` | Window length (default 15 min) |
+| `skipSuccessfulRequests` / `skipFailedRequests` | Count only failed / only successful attempts |
+| `message` | Body `msg` of the 429 response |
+| `name` | Stable guard name → counter prefix `rl:bf:<name>:`. **Set it in a cluster**; without it guards are numbered in creation order |
+| `store` | Custom express-rate-limit store (default: `SharedStoreRateLimitStore`) |
+
+In a cluster (see [Sessions & rate limits in a cluster](#sessions--rate-limits-in-a-cluster)) attempts are counted cluster-wide, so switching workers or hosts does not bypass the limit. Without a cluster the counters stay in memory, as before.
 
 ### Global route middleware
 
@@ -328,14 +339,22 @@ export class MyHttpServer extends HttpServer {
 
 ### Persistent session store
 
-Override `_getSessionStore()` in your `HttpServer` subclass to replace the default in-memory store:
+When a cluster SharedStore is set up, sessions are stored there automatically via `SharedStoreSessionStore` — see [Sessions & rate limits in a cluster](#sessions--rate-limits-in-a-cluster). Otherwise the default is express-session's `MemoryStore`.
+
+Override `_getSessionStore()` in your `HttpServer` subclass to use any other store:
 
 ```typescript
+import { SharedStoreSessionStore, RedisSharedStore } from 'figtree';
+
 protected override _getSessionStore(): Store {
-    const RedisStore = RedisStoreFactory(session);
-    return new RedisStore({ client: RedisClient.getInstance().getClient() });
+    // e.g. a dedicated Redis namespace for sessions, even without a cluster
+    return new SharedStoreSessionStore(new RedisSharedStore(RedisClient.getInstance(), 'sessions'));
 }
 ```
+
+The store passed to `RedisSharedStore` must be connected before the first request (`await store.init()`).
+
+The rate limiter of `HttpServer` (mounted on `_limiterPaths()`, default `/json/`) uses `_limiterStore()` — override it to plug in another express-rate-limit store.
 
 ### Reverse proxy
 
@@ -537,6 +556,32 @@ await leader.start();
 Backed by an atomic distributed lease (Redis `SET NX PX` + tiny Lua scripts for compare-and-set, IPC for single-host). At-most-one leader cluster-wide; failover on the order of the lease TTL.
 
 For the full picture (architecture diagram, custom publishables, Pub/Sub, leases) see [`doc/cluster.md`](doc/cluster.md).
+
+### Sessions & rate limits in a cluster
+
+As soon as a cluster SharedStore exists (`setupClusterRegistryFromConfig()` or `ClusterRegistry.initialize(store)`), the HTTP layer uses it automatically — no extra configuration:
+
+| What | Store | Key prefix |
+|---|---|---|
+| Sessions | `SharedStoreSessionStore` | `sess:` |
+| `HttpServer` rate limiter | `SharedStoreRateLimitStore` | `rl:http:` |
+| `createBruteForceProtection()` | `SharedStoreRateLimitStore` | `rl:bf:<name>:` |
+
+- `sharedStore.type: "ipc"` → shared by all workers on **one** host.
+- `sharedStore.type: "redis"` → shared across **all hosts**. No sticky sessions needed at the reverse proxy, and limits are enforced cluster-wide instead of per worker.
+
+Order matters for sessions: set up the cluster store **before** adding the `HttpService`:
+
+```typescript
+protected override async _initServices(): Promise<void> {
+    await setupClusterRegistryFromConfig();                        // 1. shared store
+    this._serviceManager.add(new HttpService(MyRouteLoader), ['http']); // 2. http
+}
+```
+
+If `cluster.enabled` is `true` but no store is set up when the HTTP server starts, a warning is logged and sessions fall back to `MemoryStore`. Rate limiters resolve the store per request, so they switch over even when created earlier.
+
+Counting uses the atomic `SharedStore.increment()` / `decrement()` (Redis: Lua `INCR` + `PEXPIRE`; IPC: serialized in the master), so concurrent hits are never lost. With a cluster store every limited request costs one IPC round-trip or one Redis call; logged-in users skip the `HttpServer` limiter as before (`_limiterSkip()`).
 
 ### Graceful shutdown
 

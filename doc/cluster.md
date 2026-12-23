@@ -552,6 +552,22 @@ await store.set('user:42', { name: 'Alice' });
 
 Use this when running multiple `BackendCluster` instances across multiple hosts.
 
+#### Atomic counters
+
+`get()` + `set()` is a read-modify-write and loses hits under concurrency. For counters use the atomic fixed-window API:
+
+```typescript
+const { count, resetAt } = await store.increment('rl:login:1.2.3.4', 60_000);
+// first call → count 1, key expires 60s later; later calls count up without extending the window
+
+await store.decrement('rl:login:1.2.3.4'); // floor 0, keeps the TTL
+```
+
+- **`IPCSharedStore`**: serialized in the master process.
+- **`RedisSharedStore`**: one Lua script (`INCR`, then `PEXPIRE` on the first hit or a key without TTL).
+
+This is what the cluster-wide rate limiters use (see [Sessions and rate limits](#sessions-and-rate-limits)).
+
 ### Pub/Sub
 
 Both `SharedStore` implementations support fan-out messaging through `publish()` / `subscribe()`. Messages are JSON-encoded and delivered to every subscriber in the cluster — including subscribers on the same process that published the message.
@@ -595,12 +611,40 @@ A subscriber callback that throws (sync) or rejects (async) does not affect sibl
 - **At-most-once delivery.** A subscriber that is offline when a message is published will not receive it. For durable delivery, write to a Redis stream or a database table instead.
 - **No replay.** Pub/Sub does not retain history.
 
+## Sessions and rate limits
+
+The HTTP layer picks up the cluster SharedStore automatically (resolved via `getClusterSharedStore()`, i.e. the store behind the `ClusterRegistry` singleton):
+
+| What | Class | Key prefix | Without cluster |
+|---|---|---|---|
+| express-session | `SharedStoreSessionStore` | `sess:` | `MemoryStore` |
+| `HttpServer` limiter (`_limiterPaths()`, default `/json/`) | `SharedStoreRateLimitStore` | `rl:http:` | in-memory |
+| `createBruteForceProtection({ name })` | `SharedStoreRateLimitStore` | `rl:bf:<name>:` | in-memory |
+
+With IPC this is shared per host; with Redis across all hosts — sticky sessions at the reverse proxy are no longer required, and a client cannot bypass a limit by landing on another worker.
+
+### Session store
+
+- Selected once in `BaseHttpServer._getSessionStore()` when the server is set up, so `setupClusterRegistryFromConfig()` must run **before** the `HttpService` is added. If `cluster.enabled` is true but no store exists at that point, a warning is logged and `MemoryStore` is used.
+- TTL per session: `cookie.expires` → `cookie.maxAge` → 1 day. An already-expired session is deleted instead of written.
+- Sessions are stored as a JSON clone, never by reference.
+- Override `_getSessionStore()` for a different store, or construct `new SharedStoreSessionStore(store, { prefix, defaultTtlMs })` yourself.
+
+### Rate-limit store
+
+- Resolves the SharedStore **per call**, so limiters created during route registration (before the cluster store exists) still switch over. Until then an internal express-rate-limit `MemoryStore` is used.
+- Uses the atomic `increment()` / `decrement()` described above.
+- One instance per limiter (express-rate-limit rejects store reuse). Limiters sharing a prefix share a counter — that is how the same guard on several workers adds up.
+- Give each `createBruteForceProtection()` a stable `name`. Without it, guards are named `bf1`, `bf2`, … in creation order, which is only consistent when every host runs the same code.
+- Override `HttpServer._limiterStore()` or pass `store` to `createBruteForceProtection()` to use something else.
+- Cost: one IPC round-trip / Redis call per limited request.
+
 ## Caveats
 
 - **Listeners and timers in `appFactory`:** the factory is called once per worker. If you create singletons or listeners outside of services, they will exist per worker — make sure that is intentional.
 - **Logging:** every worker writes to its own log stream. Daily rotation is per-process; use a centralized log collector for production.
 - **Singletons across workers:** anything stored in module-level variables is per-worker. Use `SharedStore` for cross-worker coordination.
-- **Sticky sessions:** if you use sessions, configure your reverse proxy to send the same client to the same worker, or use a shared session store (Redis).
+- **Sticky sessions:** not needed once a cluster SharedStore is set up — sessions are shared automatically (see [Sessions and rate limits](#sessions-and-rate-limits)). Only if you replace `_getSessionStore()` with a per-process store do you need sticky sessions at the reverse proxy.
 
 ## Roadmap
 

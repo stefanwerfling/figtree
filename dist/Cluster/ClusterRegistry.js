@@ -35,6 +35,9 @@ export class ClusterRegistry {
         this._heartbeatMs = options?.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
         this._ttlMs = options?.ttlMs ?? DEFAULT_TTL_MS;
     }
+    getStore() {
+        return this._store;
+    }
     register(item) {
         if (!this._items.includes(item)) {
             this._items.push(item);

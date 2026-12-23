@@ -9,6 +9,7 @@ A FigTree backend running in cluster mode with role-based service routing, the c
 - **Worker roles** — HTTP services run on `http` workers; the cron job runs only on the `cron` worker.
 - **`ClusterLeader`** — gates the cron worker so even with multiple cron workers across hosts, only one is "active".
 - **Cluster-wide service view** at `GET /v1/service/status/cluster`.
+- **Shared sessions & rate limits** — because `setupClusterRegistryFromConfig()` runs before the `HttpService` is added, sessions and the login brute-force guard (`name: 'login'`) live in the SharedStore: a login on one worker is valid on all of them, and failed attempts are counted cluster-wide.
 
 ## Run
 

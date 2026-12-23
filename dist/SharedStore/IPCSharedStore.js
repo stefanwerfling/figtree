@@ -5,6 +5,7 @@ import { SharedStore } from './SharedStore.js';
 export class IPCSharedStore extends SharedStore {
     _store = new Map();
     _ttlTimers = new Map();
+    _expiresAt = new Map();
     _subscribers = new Map();
     async init() {
         if (cluster.isPrimary) {
@@ -81,6 +82,16 @@ export class IPCSharedStore extends SharedStore {
                     value: this._deleteIfEqualLocal(msg.key, msg.expected)
                 });
                 break;
+            case 'increment':
+                worker.send({
+                    type: 'incrementResponse',
+                    requestId: msg.requestId,
+                    value: this._incrementLocal(msg.key, msg.ttlMs)
+                });
+                break;
+            case 'decrement':
+                this._decrementLocal(msg.key);
+                break;
             case 'publish':
                 this._fanOutPublish(msg.channel, msg.value);
                 break;
@@ -117,6 +128,29 @@ export class IPCSharedStore extends SharedStore {
         this._deleteLocal(key);
         return true;
     }
+    _incrementLocal(key, windowMs) {
+        const current = this._store.get(key);
+        const expiresAt = this._expiresAt.get(key);
+        if (typeof current !== 'number' || expiresAt === undefined) {
+            this._setLocal(key, 1, windowMs);
+            return {
+                count: 1,
+                resetAt: this._expiresAt.get(key) ?? Date.now() + windowMs
+            };
+        }
+        const next = current + 1;
+        this._store.set(key, next);
+        return {
+            count: next,
+            resetAt: expiresAt
+        };
+    }
+    _decrementLocal(key) {
+        const current = this._store.get(key);
+        if (typeof current === 'number' && current > 0) {
+            this._store.set(key, current - 1);
+        }
+    }
     _setLocal(key, value, ttlMs) {
         this._store.set(key, value);
         const previousTimer = this._ttlTimers.get(key);
@@ -124,16 +158,20 @@ export class IPCSharedStore extends SharedStore {
             clearTimeout(previousTimer);
             this._ttlTimers.delete(key);
         }
+        this._expiresAt.delete(key);
         if (ttlMs && ttlMs > 0) {
             const timer = setTimeout(() => {
                 this._store.delete(key);
                 this._ttlTimers.delete(key);
+                this._expiresAt.delete(key);
             }, ttlMs);
             this._ttlTimers.set(key, timer);
+            this._expiresAt.set(key, Date.now() + ttlMs);
         }
     }
     _deleteLocal(key) {
         this._store.delete(key);
+        this._expiresAt.delete(key);
         const timer = this._ttlTimers.get(key);
         if (timer) {
             clearTimeout(timer);
@@ -145,6 +183,7 @@ export class IPCSharedStore extends SharedStore {
             clearTimeout(timer);
         }
         this._ttlTimers.clear();
+        this._expiresAt.clear();
         this._store.clear();
     }
     _keysLocal(prefix) {
@@ -208,6 +247,20 @@ export class IPCSharedStore extends SharedStore {
             return this._keysLocal(prefix);
         }
         return this._sendAndWait('keys', { prefix: prefix });
+    }
+    async increment(key, windowMs) {
+        if (cluster.isPrimary) {
+            return this._incrementLocal(key, windowMs);
+        }
+        return this._sendAndWait('increment', { key: key, ttlMs: windowMs });
+    }
+    async decrement(key) {
+        if (cluster.isPrimary) {
+            this._decrementLocal(key);
+        }
+        else {
+            process.send?.({ type: 'decrement', key: key });
+        }
     }
     async publish(channel, message) {
         if (cluster.isPrimary) {
