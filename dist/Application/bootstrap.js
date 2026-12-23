@@ -94,13 +94,21 @@ export const bootstrap = async (appFactory, options) => {
     const fromFile = await _readClusterConfigFile(configPath);
     const clusterCfg = _applyClusterEnv(fromFile);
     if (clusterCfg?.enabled) {
+        let roles = clusterCfg.roles;
+        if (options?.roles) {
+            if (clusterCfg.roles) {
+                console.warn('bootstrap: cluster.roles from the config is ignored, the app sets the worker roles');
+            }
+            roles = typeof options.roles === 'function' ? options.roles(clusterCfg) : options.roles;
+        }
         return new BackendCluster({
             appFactory: appFactory,
             workers: clusterCfg.workers,
-            roles: clusterCfg.roles,
+            roles: roles,
             shutdownTimeoutMs: clusterCfg.shutdownTimeoutMs,
             shutdownSignals: clusterCfg.shutdownSignals,
-            respawn: clusterCfg.respawn
+            respawn: clusterCfg.respawn,
+            ipcSharedStore: clusterCfg.sharedStore?.type !== ClusterSharedStoreType.Redis
         });
     }
     return {

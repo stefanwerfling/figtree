@@ -1,6 +1,14 @@
 import { ClusterLease, ClusterLeaseOptions } from '../Cluster/ClusterLease.js';
 import { SharedStore, SharedStoreCounter, SharedStoreSubscriber } from './SharedStore.js';
+export type IPCSharedStoreOptions = {
+    requestTimeoutMs?: number;
+};
 export declare class IPCSharedStore extends SharedStore {
+    static readonly DEFAULT_REQUEST_TIMEOUT_MS = 10000;
+    private static _primary;
+    static startPrimary(): Promise<IPCSharedStore>;
+    private readonly _requestTimeoutMs;
+    constructor(options?: IPCSharedStoreOptions);
     private _store;
     private _ttlTimers;
     private _expiresAt;

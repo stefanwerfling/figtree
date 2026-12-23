@@ -21,9 +21,17 @@ All notable changes to this project are documented in this file.
 - `ServiceManager.getJobs()`, `ServiceJobAbstract.runManually()`, `ClusterRegistryOptions.workerId`, `ClusterJobCoordinator.describeJob()`.
 - `ServiceJobAbstract`: `_clusterExclusive` (default `true`), `_clusterLockTtlMs` (60 s), `_clusterLockMinHoldMs` (5 s, capped at half the cron period), `getSkipCount()`, `isClusterExclusive()`; tick body moved to the protected `_runTick(fireDate?)` / `_executeTracked()`.
 - `SharedStore.serverTime()` (default `null`; Redis: `TIME`) and `RedisClient.time()`.
+- `ClusterMutex` (`run(fn)`, `runIfCluster(name, fn)`) — cluster-wide mutual exclusion on a `ClusterLease`: waits for the lease, renews it while `fn` runs, releases it afterwards. Options `ttlMs`, `retryMs`, `maxWaitMs`.
+- `MariaDBService` options `clusterLock` (default `true`) and `clusterLockMaxWaitMs` — in a cluster, connect + migrations + setup hooks run under `ClusterMutex` `figtree:db-setup:<service name>`, one worker at a time; the others find nothing pending afterwards.
+- `bootstrap()` option `roles` (map or function of the effective cluster block) — the app sets the worker roles; `cluster.roles` from the config is ignored with a warning.
+- `IPCSharedStore.startPrimary()` and `BackendClusterOptions.ipcSharedStore` (default `true`; `bootstrap()` sets `false` for `sharedStore.type: 'redis'`) — `BackendCluster` starts the master side of the IPC store before forking.
+- `IPCSharedStoreOptions.requestTimeoutMs` (default 10 s) — worker requests to the master reject after the timeout.
 - Redis integration tests (`tests/integration/Redis/`, `RedisSharedStore`, `RedisLease`, `ClusterLeader`, shared sessions/limits across two connections). Skipped unless `FIGTREE_TEST_REDIS_URL` is set; `npm run test:redis` runs them against a throw-away Docker container.
 
 ### Changed
+- **Fix:** `BackendCluster` did not start the master side of the `IPCSharedStore`; workers using an IPC store waited forever for answers unless the app called `init()` in the master itself. A second `init()` in the master no longer registers a second listener (writes were applied twice).
+- **Fix:** worker requests of `IPCSharedStore` had no timeout and hung forever when the master did not answer.
+- `setupClusterRegistryFromConfig()` uses the IPC store when `cluster.enabled` is true but `cluster.sharedStore` is missing (previously it returned `null`, while `bootstrap()` already treated a missing block as IPC).
 - The session cookie now carries `SameSite=Lax` and `HttpOnly` by default (previously neither was set explicitly). Set `same_site`/`http_only` in the session options to restore the old behaviour if a deployment relied on it.
 - `RedisSharedStore.clear()` now throws when the namespace is empty instead of calling `FLUSHDB` — it previously wiped the entire Redis database. Use `RedisClient.clearAll()` explicitly if that is intended.
 - **Fix:** `POST /v1/service/invoke` checked `accessRights.stop` instead of `accessRights.invoke`. It now checks `invoke` — if you granted these rights differently, review who may invoke services.

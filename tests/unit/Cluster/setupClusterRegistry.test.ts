@@ -49,14 +49,16 @@ describe('setupClusterRegistryFromConfig', () => {
         expect(result).toBeNull();
     });
 
-    it('returns null when sharedStore is missing despite enabled=true', async() => {
+    it('uses the IPC store when sharedStore is missing despite enabled=true', async() => {
         ConfigBackend.getInstance().set({
             db: {}, httpserver: { publicdir: 'x' },
             cluster: { enabled: true }
         } as any);
 
         const result = await setupClusterRegistryFromConfig();
-        expect(result).toBeNull();
+        expect(result).not.toBeNull();
+        expect(result!.store).toBeInstanceOf(IPCSharedStore);
+        expect(ClusterRegistry.hasInstance()).toBe(true);
     });
 
     it('builds an IPCSharedStore + ClusterRegistry when sharedStore.type=ipc', async() => {

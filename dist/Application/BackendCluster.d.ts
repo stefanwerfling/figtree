@@ -13,6 +13,7 @@ export type BackendClusterOptions = {
     shutdownSignals?: NodeJS.Signals[];
     respawn?: BackendClusterRespawnOptions;
     roles?: BackendClusterRoles;
+    ipcSharedStore?: boolean;
 };
 export declare class BackendCluster {
     static getWorkerId(): string;
@@ -21,6 +22,7 @@ export declare class BackendCluster {
     private readonly _appFactory;
     private readonly _shutdownTimeoutMs;
     private readonly _shutdownSignals;
+    private readonly _ipcSharedStore;
     private readonly _backoffMs;
     private readonly _maxPerWindow;
     private readonly _windowMs;

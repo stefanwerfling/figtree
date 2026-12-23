@@ -1,5 +1,6 @@
 import cluster, {Worker} from 'cluster';
 import * as os from 'os';
+import {IPCSharedStore} from '../SharedStore/IPCSharedStore.js';
 import {BackendApp} from './BackendApp.js';
 
 /**
@@ -64,6 +65,11 @@ export type BackendClusterOptions = {
      * and accessible via `BackendCluster.getWorkerRole()`.
      */
     roles?: BackendClusterRoles;
+    /**
+     * Start the master side of the IPCSharedStore before forking (workers that use an IPCSharedStore get
+     * no answers without it). Default true; set false when the workers share state through Redis only.
+     */
+    ipcSharedStore?: boolean;
 };
 
 const DEFAULT_BACKOFF_MS = [0, 1000, 5000, 15_000, 30_000];
@@ -119,6 +125,12 @@ export class BackendCluster {
     private readonly _shutdownSignals: NodeJS.Signals[];
 
     /**
+     * Start the master side of the IPCSharedStore
+     * @private
+     */
+    private readonly _ipcSharedStore: boolean;
+
+    /**
      * respawn backoff schedule
      * @private
      */
@@ -162,6 +174,7 @@ export class BackendCluster {
         this._appFactory = options.appFactory;
         this._shutdownTimeoutMs = options.shutdownTimeoutMs ?? 15_000;
         this._shutdownSignals = options.shutdownSignals ?? ['SIGTERM', 'SIGINT'];
+        this._ipcSharedStore = options.ipcSharedStore ?? true;
         this._backoffMs = options.respawn?.backoffMs ?? DEFAULT_BACKOFF_MS;
         this._maxPerWindow = options.respawn?.maxPerWindow ?? DEFAULT_MAX_PER_WINDOW;
         this._windowMs = options.respawn?.windowMs ?? DEFAULT_WINDOW_MS;
@@ -202,6 +215,10 @@ export class BackendCluster {
     public async start(): Promise<void> {
         if (cluster.isPrimary) {
             console.log(`Master ${process.pid} is running`);
+
+            if (this._ipcSharedStore) {
+                await IPCSharedStore.startPrimary();
+            }
 
             for (const role of this._roleAssignments) {
                 this._forkWithRole(role);

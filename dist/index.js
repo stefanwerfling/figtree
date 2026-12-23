@@ -43,6 +43,7 @@ export { IPCSharedStore } from './SharedStore/IPCSharedStore.js';
 export { RedisSharedStore } from './SharedStore/RedisSharedStore.js';
 export { ClusterRegistry } from './Cluster/ClusterRegistry.js';
 export { ClusterLease } from './Cluster/ClusterLease.js';
+export { ClusterMutex } from './Cluster/ClusterMutex.js';
 export { ClusterLeader } from './Cluster/ClusterLeader.js';
 export { setupClusterRegistryFromConfig } from './Cluster/setupClusterRegistry.js';
 export { getClusterSharedStore } from './Cluster/getClusterSharedStore.js';

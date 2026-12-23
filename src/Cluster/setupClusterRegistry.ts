@@ -42,8 +42,9 @@ export type SetupClusterRegistryResult = {
  * - Returns the store + registry so the caller can keep references.
  *
  * Returns `null` when:
- * - `cluster.enabled !== true`, or
- * - `cluster.sharedStore` is missing.
+ * - `cluster.enabled !== true`.
+ *
+ * Without a `cluster.sharedStore` block the IPC store is used.
  *
  * Call this from `BackendApp._initServices()` BEFORE adding services that
  * should appear in the cluster-wide registry. `BackendApp.start()` will
@@ -71,14 +72,8 @@ export const setupClusterRegistryFromConfig = async(
         return null;
     }
 
-    const sharedStoreCfg = clusterCfg.sharedStore;
-
-    if (!sharedStoreCfg) {
-        Logger.getLogger().warn?.(
-            'setupClusterRegistryFromConfig: cluster.enabled=true but cluster.sharedStore is missing — skipping.'
-        );
-        return null;
-    }
+    // no sharedStore block = IPC, like bootstrap(), which starts the IPC master side unless the type is redis
+    const sharedStoreCfg = clusterCfg.sharedStore ?? {type: ClusterSharedStoreType.IPC};
 
     let store: SharedStore;
 

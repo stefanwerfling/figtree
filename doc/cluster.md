@@ -22,6 +22,14 @@ With `cluster.enabled: true` in `config.json`, this forks workers; otherwise it 
 
 `CLUSTER_*` environment variables (e.g. `CLUSTER_ENABLED=1`) are applied on top, so cluster mode can also be enabled via env vars alone — useful for container deployments without a config file.
 
+An app that needs fixed roles (e.g. exactly one jobs worker) passes them to `bootstrap()`; `cluster.roles` from the config is then ignored with a warning. A function gets the effective cluster block, so `cluster.workers` can still size a role:
+
+```typescript
+await (await bootstrap(() => new MyBackend(), {
+    roles: (cfg) => ({ http: cfg.workers ?? 2, jobs: 1 })
+})).start();
+```
+
 If you prefer explicit setup (no config), instantiate `BackendCluster` directly:
 
 ```typescript
@@ -86,6 +94,13 @@ type BackendClusterOptions = {
      * for that role. The total worker count equals the sum of all values.
      */
     roles?: Record<string, number>;
+
+    /**
+     * Start the master side of the IPCSharedStore before forking. Default true;
+     * set false when the workers share state through Redis only. `bootstrap()`
+     * sets it from `cluster.sharedStore.type`.
+     */
+    ipcSharedStore?: boolean;
 };
 ```
 
@@ -93,7 +108,7 @@ type BackendClusterOptions = {
 
 ### Startup
 
-1. The master process forks `workers` child processes.
+1. The master starts the master side of the `IPCSharedStore` (`IPCSharedStore.startPrimary()`, unless `ipcSharedStore: false`) and forks `workers` child processes.
 2. Each worker calls `appFactory()` and `await app.start()`.
 3. Inside the worker, `BackendApp.start()` registers an `async-exit-hook` that calls `ServiceManager.stopAll()` with a 10-second timeout when the process receives `SIGTERM` / `SIGINT` / `beforeExit`.
 
@@ -602,6 +617,32 @@ if (await lease.acquire()) {
 
 `ClusterLease` is also useful as a building block for distributed locks, idempotency guards, or one-shot migrations.
 
+### Mutual exclusion: `ClusterMutex`
+
+`ClusterMutex` wraps the usual lease loop: wait until the lease is free, renew it every `ttlMs / 3` while the function runs, release it afterwards (also on error).
+
+```typescript
+import { ClusterMutex } from 'figtree';
+
+// with an explicit store
+await new ClusterMutex(store, 'app:compaction', { ttlMs: 30_000 }).run(async() => compact());
+
+// cluster store if one is set up, otherwise the function simply runs
+await ClusterMutex.runIfCluster('app:compaction', async() => compact(), { maxWaitMs: 60_000 });
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `ttlMs` | `30000` | Lease TTL; a crashed holder blocks the others for at most this long. |
+| `retryMs` | `100` | Pause between acquire attempts while another holder is active. |
+| `maxWaitMs` | `0` | Reject after waiting this long; `0` waits without limit. |
+
+Every call takes its own lease, so two calls in the same process exclude each other too. A lease lost during the run (event loop blocked longer than `ttlMs`) is logged; the function is not aborted.
+
+### Database migrations
+
+With a cluster store set up, `MariaDBService.start()` connects, runs the migrations and the setup hooks under `ClusterMutex` `figtree:db-setup:<service name>`. Exactly one worker migrates at a time; the others wait and then find nothing pending, so every worker can keep `migrationsRun: true` and `once` hooks run exactly once. Options: `clusterLock` (default `true`) and `clusterLockMaxWaitMs` (default 30 minutes).
+
 ## Sharing state between workers
 
 Workers do **not** share memory. To coordinate state across workers, use one of the `SharedStore` implementations.
@@ -622,6 +663,8 @@ const user = await store.get<{ name: string }>('user:42');
 ```
 
 The master process holds the actual `Map`; workers communicate via Node's IPC channel. Suitable for single-host clusters.
+
+`BackendCluster` starts the master side for you (`IPCSharedStore.startPrimary()`, idempotent — a second `init()` in the master does not register a second listener). Without it the workers would get no answers: every worker request therefore rejects after `requestTimeoutMs` (default 10 s, `new IPCSharedStore({ requestTimeoutMs })`) instead of hanging forever.
 
 #### Redis (distributed)
 
@@ -780,7 +823,7 @@ Everything described above is also available declaratively via the `cluster` blo
 | `respawn.backoffMs` | `number[]` | `[0, 1000, 5000, 15000, 30000]` | Backoff sequence for crash respawns. |
 | `respawn.maxPerWindow` | `number` | `5` | Max crashes per window before the cluster halts. |
 | `respawn.windowMs` | `number` | `60000` | Rolling window for the circuit breaker. |
-| `sharedStore.type` | `'ipc' \| 'redis'` | — | Backend for `ClusterRegistry` / `ClusterLeader`. Required when those features are used. |
+| `sharedStore.type` | `'ipc' \| 'redis'` | `'ipc'` | Backend for `ClusterRegistry` / `ClusterLeader`, sessions, rate limits and cron locks. Without a `sharedStore` block the IPC store is used. |
 | `sharedStore.namespace` | `string` | `'sharedstore'` | Key namespace prefix in the store. |
 
 ### Auto-wiring `ClusterRegistry` from config
@@ -791,7 +834,7 @@ Everything described above is also available declaratively via the `cluster` blo
 import { setupClusterRegistryFromConfig } from 'figtree';
 
 protected override async _initServices(): Promise<void> {
-    await setupClusterRegistryFromConfig();   // no-op if cluster.enabled is false
+    await setupClusterRegistryFromConfig();   // no-op if cluster.enabled is false; IPC without sharedStore
 
     this._serviceManager.add(new MariaDBService());
     this._serviceManager.add(new HttpService(),   ['http']);

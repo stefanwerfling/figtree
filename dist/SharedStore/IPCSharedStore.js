@@ -3,12 +3,32 @@ import { Logger } from '../Logger/Logger.js';
 import { IPCLease } from './IPCLease.js';
 import { SharedStore } from './SharedStore.js';
 export class IPCSharedStore extends SharedStore {
+    static DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
+    static _primary = null;
+    static async startPrimary() {
+        if (IPCSharedStore._primary === null) {
+            await new IPCSharedStore().init();
+        }
+        return IPCSharedStore._primary;
+    }
+    _requestTimeoutMs;
+    constructor(options) {
+        super();
+        this._requestTimeoutMs = options?.requestTimeoutMs ?? IPCSharedStore.DEFAULT_REQUEST_TIMEOUT_MS;
+    }
     _store = new Map();
     _ttlTimers = new Map();
     _expiresAt = new Map();
     _subscribers = new Map();
     async init() {
         if (cluster.isPrimary) {
+            if (IPCSharedStore._primary !== null) {
+                if (IPCSharedStore._primary !== this) {
+                    Logger.getLogger().warn?.('IPCSharedStore::init: the master side is already running in another instance; this one does not answer workers.');
+                }
+                return;
+            }
+            IPCSharedStore._primary = this;
             cluster.on('message', (worker, msg) => {
                 if (!msg || typeof msg !== 'object') {
                     return;
@@ -194,14 +214,23 @@ export class IPCSharedStore extends SharedStore {
         return all.filter((k) => k.startsWith(prefix));
     }
     _sendAndWait(type, payload = {}) {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const requestId = Math.random().toString(36).substring(2);
+            let timer = null;
             const handler = (msg) => {
-                if (msg.requestId === requestId) {
+                if (msg && msg.requestId === requestId) {
                     process.off('message', handler);
+                    if (timer) {
+                        clearTimeout(timer);
+                    }
                     resolve(msg.value);
                 }
             };
+            timer = setTimeout(() => {
+                process.off('message', handler);
+                reject(new Error(`IPCSharedStore: no answer from the cluster master for "${type}" within ${this._requestTimeoutMs} ms ` +
+                    '(is the master side running? see IPCSharedStore.startPrimary())'));
+            }, this._requestTimeoutMs);
             process.on('message', handler);
             process.send?.({ ...payload, type: type, requestId: requestId });
         });

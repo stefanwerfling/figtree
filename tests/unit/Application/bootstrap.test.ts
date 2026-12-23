@@ -67,6 +67,26 @@ describe('bootstrap (master / standalone)', () => {
         expect(result).toBeInstanceOf(BackendCluster);
     });
 
+    it('uses the roles of the app instead of cluster.roles', async() => {
+        const file = await writeConfig({
+            cluster: { enabled: true, workers: 3, roles: { web: 5 } }
+        });
+        const result = await bootstrap(fakeFactory, {
+            configFile: file,
+            roles: (cfg) => ({ http: cfg.workers ?? 1, jobs: 1 })
+        });
+
+        expect(result).toBeInstanceOf(BackendCluster);
+        expect((result as any)._roleAssignments).toEqual(['http', 'http', 'http', 'jobs']);
+    });
+
+    it('accepts fixed roles of the app', async() => {
+        const file = await writeConfig({ cluster: { enabled: true } });
+        const result = await bootstrap(fakeFactory, { configFile: file, roles: { a: 1, b: 2 } });
+
+        expect((result as any)._roleAssignments).toEqual(['a', 'b', 'b']);
+    });
+
     it('returns a single-process wrapper when the config file is missing', async() => {
         const result = await bootstrap(fakeFactory, {
             configFile: path.join(tmpDir, 'does-not-exist.json')

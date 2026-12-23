@@ -40,11 +40,12 @@ export { QdrantDbCollection, QdrantDbCollectionOptions, QdrantDistance, QdrantPo
 export { QdrantDbCollectionLoader } from './Db/QdrantDb/QdrantDbCollectionLoader.js';
 export { QdrantDbClientOptions, QdrantDbClient } from './Db/QdrantDb/QdrantDbClient.js';
 export { SharedStore, SharedStoreCounter, SharedStoreSubscriber } from './SharedStore/SharedStore.js';
-export { IPCSharedStore } from './SharedStore/IPCSharedStore.js';
+export { IPCSharedStore, IPCSharedStoreOptions } from './SharedStore/IPCSharedStore.js';
 export { RedisSharedStore } from './SharedStore/RedisSharedStore.js';
 export { ClusterPublishable } from './Cluster/ClusterPublishable.js';
 export { ClusterRegistry, ClusterRegistryOptions } from './Cluster/ClusterRegistry.js';
 export { ClusterLease, ClusterLeaseOptions } from './Cluster/ClusterLease.js';
+export { ClusterMutex, ClusterMutexOptions } from './Cluster/ClusterMutex.js';
 export { ClusterLeader, ClusterLeaderOptions, ClusterLeaderCallback } from './Cluster/ClusterLeader.js';
 export { setupClusterRegistryFromConfig, SetupClusterRegistryOptions, SetupClusterRegistryResult } from './Cluster/setupClusterRegistry.js';
 export { getClusterSharedStore } from './Cluster/getClusterSharedStore.js';

@@ -11,11 +11,7 @@ export const setupClusterRegistryFromConfig = async (options) => {
     if (!clusterCfg || !clusterCfg.enabled) {
         return null;
     }
-    const sharedStoreCfg = clusterCfg.sharedStore;
-    if (!sharedStoreCfg) {
-        Logger.getLogger().warn?.('setupClusterRegistryFromConfig: cluster.enabled=true but cluster.sharedStore is missing — skipping.');
-        return null;
-    }
+    const sharedStoreCfg = clusterCfg.sharedStore ?? { type: ClusterSharedStoreType.IPC };
     let store;
     switch (sharedStoreCfg.type) {
         case ClusterSharedStoreType.Redis: {

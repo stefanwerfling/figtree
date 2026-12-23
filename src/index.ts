@@ -68,13 +68,14 @@ export {QdrantDbClientOptions, QdrantDbClient} from './Db/QdrantDb/QdrantDbClien
 
 // SharedStore ---------------------------------------------------------------------------------------------------------
 export {SharedStore, SharedStoreCounter, SharedStoreSubscriber} from './SharedStore/SharedStore.js';
-export {IPCSharedStore} from './SharedStore/IPCSharedStore.js';
+export {IPCSharedStore, IPCSharedStoreOptions} from './SharedStore/IPCSharedStore.js';
 export {RedisSharedStore} from './SharedStore/RedisSharedStore.js';
 
 // Cluster -------------------------------------------------------------------------------------------------------------
 export {ClusterPublishable} from './Cluster/ClusterPublishable.js';
 export {ClusterRegistry, ClusterRegistryOptions} from './Cluster/ClusterRegistry.js';
 export {ClusterLease, ClusterLeaseOptions} from './Cluster/ClusterLease.js';
+export {ClusterMutex, ClusterMutexOptions} from './Cluster/ClusterMutex.js';
 export {ClusterLeader, ClusterLeaderOptions, ClusterLeaderCallback} from './Cluster/ClusterLeader.js';
 export {
     setupClusterRegistryFromConfig,

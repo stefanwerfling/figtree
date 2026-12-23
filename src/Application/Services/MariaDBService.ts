@@ -1,4 +1,5 @@
-import {ConfigBackendOptions, SchemaConfigDbOptionsMySql, ServiceImportance, ServiceStatus} from 'figtree-schemas';
+import {ConfigBackendOptions, ConfigDbOptionsMySql, SchemaConfigDbOptionsMySql, ServiceImportance, ServiceStatus} from 'figtree-schemas';
+import {ClusterMutex} from '../../Cluster/ClusterMutex.js';
 import {Config} from '../../Config/Config.js';
 import {DBHelper} from '../../Db/MariaDb/DBHelper.js';
 import {DbSetupStateRepository} from '../../Db/MariaDb/Defaults/Repository/DbSetupStateRepository.js';
@@ -30,6 +31,17 @@ export type MariaDBServiceOptions = {
     migrationsRun?: boolean;
     synchronize?: boolean;
     baseline?: MariaDBServiceBaseline;
+    /**
+     * In a cluster (a cluster SharedStore is set up): connect, run the migrations and the setup hooks under the
+     * cluster mutex `figtree:db-setup:<service name>`, so exactly one worker migrates at a time and the others
+     * start once nothing is pending (their own migration run is then a no-op). Without a cluster nothing changes.
+     * Default true.
+     */
+    clusterLock?: boolean;
+    /**
+     * How long a worker waits for the database setup of another worker (ms). Default 30 minutes.
+     */
+    clusterLockMaxWaitMs?: number;
 };
 
 /**
@@ -41,6 +53,11 @@ export class MariaDBService extends ServiceAbstract {
      * Name of mariadb service
      */
     public static NAME = 'mariadb';
+
+    /**
+     * Default wait for the database setup of another worker (ms)
+     */
+    public static readonly CLUSTER_LOCK_MAX_WAIT_MS = 30 * 60 * 1000;
 
     /**
      * Importance
@@ -119,6 +136,38 @@ export class MariaDBService extends ServiceAbstract {
     }
 
     /**
+     * Connect, run the migrations and the setup hooks
+     * @param {ConfigDbOptionsMySql} mysql
+     * @protected
+     */
+    protected async _setupDatabase(mysql: ConfigDbOptionsMySql): Promise<void> {
+        const migrationsRun = this._options.migrationsRun ?? true;
+        const baseline = this._options.baseline;
+
+        await DBHelper.init({
+            type: 'mysql',
+            host: mysql.host,
+            port: mysql.port,
+            username: mysql.username,
+            password: mysql.password,
+            database: mysql.database,
+            entities: await this._loader.loadEntities(),
+            migrations: this._loader.loadMigrations(),
+            // With a baseline configured, defer migrations out of
+            // DataSource.initialize() so the legacy schema can be stamped
+            // before any migration runs.
+            migrationsRun: baseline ? false : migrationsRun,
+            synchronize: this._options.synchronize ?? true,
+        });
+
+        if (baseline && migrationsRun) {
+            await DBHelper.runMigrations(undefined, baseline);
+        }
+
+        await this._runSetupHooks();
+    }
+
+    /**
      * Start the service
      */
     public override async start(): Promise<void> {
@@ -149,30 +198,16 @@ export class MariaDBService extends ServiceAbstract {
                 );
             }
 
-            const migrationsRun = this._options.migrationsRun ?? true;
-            const baseline = this._options.baseline;
+            const mysql = tConfig.db.mysql;
+            const setup = async(): Promise<void> => this._setupDatabase(mysql);
 
-            await DBHelper.init({
-                type: 'mysql',
-                host: tConfig.db.mysql.host,
-                port: tConfig.db.mysql.port,
-                username: tConfig.db.mysql.username,
-                password: tConfig.db.mysql.password,
-                database: tConfig.db.mysql.database,
-                entities: await this._loader.loadEntities(),
-                migrations: this._loader.loadMigrations(),
-                // With a baseline configured, defer migrations out of
-                // DataSource.initialize() so the legacy schema can be stamped
-                // before any migration runs.
-                migrationsRun: baseline ? false : migrationsRun,
-                synchronize: this._options.synchronize ?? true,
-            });
-
-            if (baseline && migrationsRun) {
-                await DBHelper.runMigrations(undefined, baseline);
+            if (this._options.clusterLock ?? true) {
+                await ClusterMutex.runIfCluster(`figtree:db-setup:${this.getServiceName()}`, setup, {
+                    maxWaitMs: this._options.clusterLockMaxWaitMs ?? MariaDBService.CLUSTER_LOCK_MAX_WAIT_MS
+                });
+            } else {
+                await setup();
             }
-
-            await this._runSetupHooks();
         } catch (error) {
             this._status = ServiceStatus.Error;
             this._inProcess = false;

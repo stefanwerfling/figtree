@@ -1,4 +1,5 @@
 import { SchemaConfigDbOptionsMySql, ServiceImportance, ServiceStatus } from 'figtree-schemas';
+import { ClusterMutex } from '../../Cluster/ClusterMutex.js';
 import { Config } from '../../Config/Config.js';
 import { DBHelper } from '../../Db/MariaDb/DBHelper.js';
 import { DbSetupStateRepository } from '../../Db/MariaDb/Defaults/Repository/DbSetupStateRepository.js';
@@ -8,6 +9,7 @@ import { ServiceError } from '../../Service/ServiceError.js';
 import { StringHelper } from '../../Utils/StringHelper.js';
 export class MariaDBService extends ServiceAbstract {
     static NAME = 'mariadb';
+    static CLUSTER_LOCK_MAX_WAIT_MS = 30 * 60 * 1000;
     _importance = ServiceImportance.Important;
     _loader;
     _setupHooks = [];
@@ -41,6 +43,26 @@ export class MariaDBService extends ServiceAbstract {
             }
         }
     }
+    async _setupDatabase(mysql) {
+        const migrationsRun = this._options.migrationsRun ?? true;
+        const baseline = this._options.baseline;
+        await DBHelper.init({
+            type: 'mysql',
+            host: mysql.host,
+            port: mysql.port,
+            username: mysql.username,
+            password: mysql.password,
+            database: mysql.database,
+            entities: await this._loader.loadEntities(),
+            migrations: this._loader.loadMigrations(),
+            migrationsRun: baseline ? false : migrationsRun,
+            synchronize: this._options.synchronize ?? true,
+        });
+        if (baseline && migrationsRun) {
+            await DBHelper.runMigrations(undefined, baseline);
+        }
+        await this._runSetupHooks();
+    }
     async start() {
         this._inProcess = true;
         this._status = ServiceStatus.Progress;
@@ -55,24 +77,16 @@ export class MariaDBService extends ServiceAbstract {
             if (tConfig.db.mysql === undefined) {
                 throw new ServiceError(this.constructor.name, 'Configuration for mysql/mariadb is not set. Check your config file format and values.');
             }
-            const migrationsRun = this._options.migrationsRun ?? true;
-            const baseline = this._options.baseline;
-            await DBHelper.init({
-                type: 'mysql',
-                host: tConfig.db.mysql.host,
-                port: tConfig.db.mysql.port,
-                username: tConfig.db.mysql.username,
-                password: tConfig.db.mysql.password,
-                database: tConfig.db.mysql.database,
-                entities: await this._loader.loadEntities(),
-                migrations: this._loader.loadMigrations(),
-                migrationsRun: baseline ? false : migrationsRun,
-                synchronize: this._options.synchronize ?? true,
-            });
-            if (baseline && migrationsRun) {
-                await DBHelper.runMigrations(undefined, baseline);
+            const mysql = tConfig.db.mysql;
+            const setup = async () => this._setupDatabase(mysql);
+            if (this._options.clusterLock ?? true) {
+                await ClusterMutex.runIfCluster(`figtree:db-setup:${this.getServiceName()}`, setup, {
+                    maxWaitMs: this._options.clusterLockMaxWaitMs ?? MariaDBService.CLUSTER_LOCK_MAX_WAIT_MS
+                });
             }
-            await this._runSetupHooks();
+            else {
+                await setup();
+            }
         }
         catch (error) {
             this._status = ServiceStatus.Error;

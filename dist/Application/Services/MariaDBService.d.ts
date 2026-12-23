@@ -1,4 +1,4 @@
-import { ServiceImportance } from 'figtree-schemas';
+import { ConfigDbOptionsMySql, ServiceImportance } from 'figtree-schemas';
 import { DBLoaderType } from './MariaDBService/DBLoader.js';
 import { ServiceAbstract } from '../../Service/ServiceAbstract.js';
 import { DBSetupHook } from './MariaDBService/DBSetupHook.js';
@@ -11,9 +11,12 @@ export type MariaDBServiceOptions = {
     migrationsRun?: boolean;
     synchronize?: boolean;
     baseline?: MariaDBServiceBaseline;
+    clusterLock?: boolean;
+    clusterLockMaxWaitMs?: number;
 };
 export declare class MariaDBService extends ServiceAbstract {
     static NAME: string;
+    static readonly CLUSTER_LOCK_MAX_WAIT_MS: number;
     protected readonly _importance: ServiceImportance;
     protected _loader: DBLoaderType;
     protected _setupHooks: DBSetupHook[];
@@ -21,6 +24,7 @@ export declare class MariaDBService extends ServiceAbstract {
     constructor(loader: DBLoaderType, serviceName?: string, serviceDependencies?: string[], options?: MariaDBServiceOptions, setupHooks?: DBSetupHook[]);
     registerSetupHook(hook: DBSetupHook): void;
     protected _runSetupHooks(): Promise<void>;
+    protected _setupDatabase(mysql: ConfigDbOptionsMySql): Promise<void>;
     start(): Promise<void>;
     healthCheck(): Promise<boolean>;
     stop(): Promise<void>;

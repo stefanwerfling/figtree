@@ -5,7 +5,7 @@ import {Config} from '../Config/Config.js';
 import {Args} from '../Env/Args.js';
 import {FileHelper} from '../Utils/FileHelper.js';
 import {BackendApp} from './BackendApp.js';
-import {BackendCluster} from './BackendCluster.js';
+import {BackendCluster, BackendClusterRoles} from './BackendCluster.js';
 
 /**
  * Bootstrap options.
@@ -16,6 +16,15 @@ export type BootstrapOptions = {
      * default `./config.json` lookup.
      */
     configFile?: string;
+    /**
+     * Worker roles chosen by the app instead of `cluster.roles` from the config, e.g. when the app needs exactly
+     * one worker of a role. A function gets the effective cluster block (file + `CLUSTER_*` env), so the app can
+     * still honour `cluster.workers`. A `cluster.roles` in the config is then ignored (with a warning).
+     *
+     * @example
+     *   roles: (cfg) => ({http: cfg.workers ?? 2, jobs: 1})
+     */
+    roles?: BackendClusterRoles | ((cluster: ConfigCluster) => BackendClusterRoles);
 };
 
 /**
@@ -201,13 +210,24 @@ export const bootstrap = async(
     const clusterCfg = _applyClusterEnv(fromFile);
 
     if (clusterCfg?.enabled) {
+        let roles = clusterCfg.roles;
+
+        if (options?.roles) {
+            if (clusterCfg.roles) {
+                console.warn('bootstrap: cluster.roles from the config is ignored, the app sets the worker roles');
+            }
+
+            roles = typeof options.roles === 'function' ? options.roles(clusterCfg) : options.roles;
+        }
+
         return new BackendCluster({
             appFactory: appFactory,
             workers: clusterCfg.workers,
-            roles: clusterCfg.roles,
+            roles: roles,
             shutdownTimeoutMs: clusterCfg.shutdownTimeoutMs,
             shutdownSignals: clusterCfg.shutdownSignals as NodeJS.Signals[] | undefined,
-            respawn: clusterCfg.respawn
+            respawn: clusterCfg.respawn,
+            ipcSharedStore: clusterCfg.sharedStore?.type !== ClusterSharedStoreType.Redis
         });
     }
 

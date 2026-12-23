@@ -1,5 +1,6 @@
 import cluster from 'cluster';
 import * as os from 'os';
+import { IPCSharedStore } from '../SharedStore/IPCSharedStore.js';
 const DEFAULT_BACKOFF_MS = [0, 1000, 5000, 15_000, 30_000];
 const DEFAULT_MAX_PER_WINDOW = 5;
 const DEFAULT_WINDOW_MS = 60_000;
@@ -15,6 +16,7 @@ export class BackendCluster {
     _appFactory;
     _shutdownTimeoutMs;
     _shutdownSignals;
+    _ipcSharedStore;
     _backoffMs;
     _maxPerWindow;
     _windowMs;
@@ -25,6 +27,7 @@ export class BackendCluster {
         this._appFactory = options.appFactory;
         this._shutdownTimeoutMs = options.shutdownTimeoutMs ?? 15_000;
         this._shutdownSignals = options.shutdownSignals ?? ['SIGTERM', 'SIGINT'];
+        this._ipcSharedStore = options.ipcSharedStore ?? true;
         this._backoffMs = options.respawn?.backoffMs ?? DEFAULT_BACKOFF_MS;
         this._maxPerWindow = options.respawn?.maxPerWindow ?? DEFAULT_MAX_PER_WINDOW;
         this._windowMs = options.respawn?.windowMs ?? DEFAULT_WINDOW_MS;
@@ -51,6 +54,9 @@ export class BackendCluster {
     async start() {
         if (cluster.isPrimary) {
             console.log(`Master ${process.pid} is running`);
+            if (this._ipcSharedStore) {
+                await IPCSharedStore.startPrimary();
+            }
             for (const role of this._roleAssignments) {
                 this._forkWithRole(role);
             }

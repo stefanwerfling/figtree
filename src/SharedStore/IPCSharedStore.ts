@@ -19,9 +19,59 @@ type IPCMessage = {
 };
 
 /**
- * IPC Shared store
+ * Options of the IPC shared store
+ */
+export type IPCSharedStoreOptions = {
+    /**
+     * Worker side: how long a request (get, increment, lease …) waits for the answer of the master
+     * before it rejects (ms). Default 10000.
+     */
+    requestTimeoutMs?: number;
+};
+
+/**
+ * IPC Shared store. The data lives in the cluster master: the master must run `init()` of exactly one
+ * instance (`IPCSharedStore.startPrimary()`, done by `BackendCluster`), the workers use their own instance.
  */
 export class IPCSharedStore extends SharedStore {
+
+    /**
+     * Default request timeout of a worker (ms)
+     */
+    public static readonly DEFAULT_REQUEST_TIMEOUT_MS = 10_000;
+
+    /**
+     * The instance that answers the workers (master only)
+     * @private
+     */
+    private static _primary: IPCSharedStore | null = null;
+
+    /**
+     * Start the master side once (idempotent) and return the instance that answers the workers
+     * @return {IPCSharedStore}
+     */
+    public static async startPrimary(): Promise<IPCSharedStore> {
+        if (IPCSharedStore._primary === null) {
+            await new IPCSharedStore().init();
+        }
+
+        return IPCSharedStore._primary!;
+    }
+
+    /**
+     * Worker request timeout (ms)
+     * @private
+     */
+    private readonly _requestTimeoutMs: number;
+
+    /**
+     * Constructor
+     * @param {IPCSharedStoreOptions} options
+     */
+    public constructor(options?: IPCSharedStoreOptions) {
+        super();
+        this._requestTimeoutMs = options?.requestTimeoutMs ?? IPCSharedStore.DEFAULT_REQUEST_TIMEOUT_MS;
+    }
 
     /**
      * Store (master only).
@@ -53,6 +103,19 @@ export class IPCSharedStore extends SharedStore {
      */
     public async init(): Promise<void> {
         if (cluster.isPrimary) {
+            // a second listener would apply every write twice
+            if (IPCSharedStore._primary !== null) {
+                if (IPCSharedStore._primary !== this) {
+                    Logger.getLogger().warn?.(
+                        'IPCSharedStore::init: the master side is already running in another instance; this one does not answer workers.'
+                    );
+                }
+
+                return;
+            }
+
+            IPCSharedStore._primary = this;
+
             cluster.on('message', (worker, msg: IPCMessage) => {
                 if (!msg || typeof msg !== 'object') {
                     return;
@@ -349,16 +412,37 @@ export class IPCSharedStore extends SharedStore {
         return all.filter((k) => k.startsWith(prefix));
     }
 
+    /**
+     * Worker: send a request to the master and wait for its answer (rejects after the request timeout)
+     * @param {string} type
+     * @param {Partial<IPCMessage>} payload
+     * @return {T}
+     * @private
+     */
     private _sendAndWait<T>(type: string, payload: Partial<IPCMessage> = {}): Promise<T> {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const requestId = Math.random().toString(36).substring(2);
+            let timer: NodeJS.Timeout | null = null;
 
             const handler = (msg: IPCMessage): void => {
-                if (msg.requestId === requestId) {
+                if (msg && msg.requestId === requestId) {
                     process.off('message', handler);
+
+                    if (timer) {
+                        clearTimeout(timer);
+                    }
+
                     resolve(msg.value as T);
                 }
             };
+
+            timer = setTimeout(() => {
+                process.off('message', handler);
+                reject(new Error(
+                    `IPCSharedStore: no answer from the cluster master for "${type}" within ${this._requestTimeoutMs} ms ` +
+                    '(is the master side running? see IPCSharedStore.startPrimary())'
+                ));
+            }, this._requestTimeoutMs);
 
             process.on('message', handler);
             process.send?.({ ...payload, type: type, requestId: requestId });
