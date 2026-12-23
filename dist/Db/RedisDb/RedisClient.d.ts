@@ -34,6 +34,7 @@ export declare class RedisClient {
         ttlMs: number;
     }>;
     decrement(key: string, namespace?: string): Promise<void>;
+    time(): Promise<number>;
     scanKeys(pattern: string): Promise<string[]>;
     delete(key: string, namespace?: string): Promise<void>;
     unlink(key: string, namespace?: string): Promise<void>;

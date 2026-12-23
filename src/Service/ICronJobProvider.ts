@@ -12,6 +12,11 @@ import {ServiceJobAbstract} from './ServiceJobAbstract.js';
  * run the job everywhere, or a custom list to target other roles. In
  * single-process mode (no `WORKER_ROLE`) the role filter never skips, so the
  * default is harmless there.
+ *
+ * Roles decide *where* a job is registered; how often it runs is decided by the
+ * `ClusterJobCoordinator`: with a cluster SharedStore each tick runs exactly
+ * once cluster-wide, even if several workers/hosts have the job — unless the
+ * job sets `_clusterExclusive = false`.
  */
 export interface CronJobProviderJob {
 

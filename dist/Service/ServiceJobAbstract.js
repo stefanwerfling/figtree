@@ -1,5 +1,6 @@
 import { ServiceStatus, ServiceType } from 'figtree-schemas';
 import { scheduleJob } from 'node-schedule';
+import { CLUSTER_JOB_DEFAULT_MIN_HOLD_MS, CLUSTER_JOB_DEFAULT_TTL_MS, ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
 import { ServiceAbstract } from './ServiceAbstract.js';
 export class ServiceJobAbstract extends ServiceAbstract {
     _scheduler = null;
@@ -12,6 +13,10 @@ export class ServiceJobAbstract extends ServiceAbstract {
     _lastDurationMs = null;
     _runCount = 0;
     _failCount = 0;
+    _skipCount = 0;
+    _clusterExclusive = true;
+    _clusterLockTtlMs = CLUSTER_JOB_DEFAULT_TTL_MS;
+    _clusterLockMinHoldMs = CLUSTER_JOB_DEFAULT_MIN_HOLD_MS;
     constructor(serviceName, serviceDependencies) {
         super(serviceName, serviceDependencies);
     }
@@ -34,32 +39,66 @@ export class ServiceJobAbstract extends ServiceAbstract {
         this._lastDurationMs = null;
         this._runCount = 0;
         this._failCount = 0;
-        this._scheduler = scheduleJob(this._cron, async () => {
-            const tickStart = Date.now();
-            this._lastRun = new Date();
-            this._inProcessScheduler = true;
-            this._statusScheduler = ServiceStatus.Progress;
-            this._runCount += 1;
-            try {
-                await this._execute();
-                this._statusScheduler = ServiceStatus.Success;
-                this._statusMsg = '';
-                this._lastSuccessAt = new Date();
-            }
-            catch (e) {
-                this._statusScheduler = ServiceStatus.Error;
-                this._failCount += 1;
-                const msg = e instanceof Error ? e.message || 'Unknown error' : 'Unknown error';
-                this._statusMsg = msg;
-                this.getLogger().error(`Service '${this.getServiceName()}' scheduled run failed: ${msg}`, e);
-            }
-            finally {
-                this._lastDurationMs = Date.now() - tickStart;
-                this._inProcessScheduler = false;
-            }
+        this._skipCount = 0;
+        this._scheduler = scheduleJob(this._cron, async (fireDate) => {
+            await this._runTick(fireDate);
         });
         this._status = ServiceStatus.Success;
         this._inProcess = false;
+    }
+    async _runTick(fireDate) {
+        const coordinator = this._getClusterCoordinator();
+        if (coordinator === null || !this._clusterExclusive) {
+            await this._executeTracked();
+            return;
+        }
+        const outcome = await coordinator.runExclusive(this.getServiceName(), () => this._executeTracked(), {
+            ttlMs: this._clusterLockTtlMs,
+            minHoldMs: this._effectiveMinHoldMs(fireDate)
+        });
+        if (outcome.outcome === 'skipped') {
+            this._skipCount += 1;
+            this.getLogger().debug(`Service '${this.getServiceName()}' tick skipped (${outcome.reason}) — runs on another worker`);
+        }
+    }
+    _getClusterCoordinator() {
+        return ClusterJobCoordinator.hasInstance() ? ClusterJobCoordinator.getInstance() : null;
+    }
+    _effectiveMinHoldMs(fireDate) {
+        const next = this.getNextRun();
+        if (fireDate && next) {
+            const periodMs = next.getTime() - fireDate.getTime();
+            if (periodMs > 0) {
+                return Math.min(this._clusterLockMinHoldMs, Math.floor(periodMs / 2));
+            }
+        }
+        return this._clusterLockMinHoldMs;
+    }
+    async _executeTracked() {
+        const tickStart = Date.now();
+        this._lastRun = new Date();
+        this._inProcessScheduler = true;
+        this._statusScheduler = ServiceStatus.Progress;
+        this._runCount += 1;
+        try {
+            await this._execute();
+            this._statusScheduler = ServiceStatus.Success;
+            this._statusMsg = '';
+            this._lastSuccessAt = new Date();
+            return { ok: true };
+        }
+        catch (e) {
+            this._statusScheduler = ServiceStatus.Error;
+            this._failCount += 1;
+            const msg = e instanceof Error ? e.message || 'Unknown error' : 'Unknown error';
+            this._statusMsg = msg;
+            this.getLogger().error(`Service '${this.getServiceName()}' scheduled run failed: ${msg}`, e);
+            return { ok: false, error: msg };
+        }
+        finally {
+            this._lastDurationMs = Date.now() - tickStart;
+            this._inProcessScheduler = false;
+        }
     }
     async stop(forced = false) {
         if (this._scheduler) {
@@ -101,6 +140,12 @@ export class ServiceJobAbstract extends ServiceAbstract {
     }
     getFailCount() {
         return this._failCount;
+    }
+    getSkipCount() {
+        return this._skipCount;
+    }
+    isClusterExclusive() {
+        return this._clusterExclusive;
     }
     getCron() {
         return this._cron;

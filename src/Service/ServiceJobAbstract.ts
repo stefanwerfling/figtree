@@ -1,11 +1,17 @@
 import {ServiceStatus, ServiceType} from 'figtree-schemas';
 import {Job, scheduleJob} from 'node-schedule';
+import {ClusterJob, ClusterJobBodyResult} from '../Cluster/ClusterJob.js';
+import {
+    CLUSTER_JOB_DEFAULT_MIN_HOLD_MS,
+    CLUSTER_JOB_DEFAULT_TTL_MS,
+    ClusterJobCoordinator
+} from '../Cluster/ClusterJobCoordinator.js';
 import {ServiceAbstract} from './ServiceAbstract.js';
 
 /**
  * Service job abstract
  */
-export abstract class ServiceJobAbstract extends ServiceAbstract {
+export abstract class ServiceJobAbstract extends ServiceAbstract implements ClusterJob {
 
     /**
      * Scheduler job
@@ -73,6 +79,37 @@ export abstract class ServiceJobAbstract extends ServiceAbstract {
     protected _failCount: number = 0;
 
     /**
+     * Ticks skipped because another worker held the job's cluster lock (or
+     * the shared store failed). Reset on each start.
+     * @protected
+     */
+    protected _skipCount: number = 0;
+
+    /**
+     * Run at most once at a time cluster-wide when a cluster SharedStore is
+     * set up (see `ClusterJobCoordinator`). Set to `false` for jobs that must
+     * run on every worker (e.g. clearing a process-local cache). Without a
+     * cluster this flag has no effect.
+     * @protected
+     */
+    protected _clusterExclusive: boolean = true;
+
+    /**
+     * Cluster lock TTL while the job runs — renewed every ttl/3, so long runs
+     * are fine. Only relevant for how fast a crashed host's lock expires.
+     * @protected
+     */
+    protected _clusterLockTtlMs: number = CLUSTER_JOB_DEFAULT_TTL_MS;
+
+    /**
+     * Minimum time the cluster lock is held after a run started, so a host
+     * whose clock lags behind does not start the same tick again. Capped
+     * automatically at half the cron period (and at half the lock TTL).
+     * @protected
+     */
+    protected _clusterLockMinHoldMs: number = CLUSTER_JOB_DEFAULT_MIN_HOLD_MS;
+
+    /**
      * constructor
      * @param {string} serviceName
      * @param {string[]} serviceDependencies
@@ -125,38 +162,118 @@ export abstract class ServiceJobAbstract extends ServiceAbstract {
         this._lastDurationMs = null;
         this._runCount = 0;
         this._failCount = 0;
+        this._skipCount = 0;
 
-        this._scheduler = scheduleJob(this._cron, async(): Promise<void> => {
-            const tickStart = Date.now();
-            this._lastRun = new Date();
-            this._inProcessScheduler = true;
-            this._statusScheduler = ServiceStatus.Progress;
-            this._runCount += 1;
-
-            try {
-                await this._execute();
-                this._statusScheduler = ServiceStatus.Success;
-                this._statusMsg = '';
-                this._lastSuccessAt = new Date();
-            } catch (e: unknown) {
-                this._statusScheduler = ServiceStatus.Error;
-                this._failCount += 1;
-
-                const msg = e instanceof Error ? e.message || 'Unknown error' : 'Unknown error';
-                this._statusMsg = msg;
-
-                this.getLogger().error(
-                    `Service '${this.getServiceName()}' scheduled run failed: ${msg}`,
-                    e
-                );
-            } finally {
-                this._lastDurationMs = Date.now() - tickStart;
-                this._inProcessScheduler = false;
-            }
+        this._scheduler = scheduleJob(this._cron, async(fireDate?: Date): Promise<void> => {
+            await this._runTick(fireDate);
         });
 
         this._status = ServiceStatus.Success;
         this._inProcess = false;
+    }
+
+    /**
+     * One scheduler tick. Scheduled ticks get the planned `fireDate` from
+     * node-schedule; a manual `invoke()` has none.
+     *
+     * With a `ClusterJobCoordinator` and `_clusterExclusive`, the tick only
+     * executes when this worker gets the job's cluster lock — otherwise it is
+     * skipped (`getSkipCount()`). Without a coordinator it executes directly.
+     * @param {Date} fireDate
+     * @protected
+     */
+    protected async _runTick(fireDate?: Date): Promise<void> {
+        const coordinator = this._getClusterCoordinator();
+
+        if (coordinator === null || !this._clusterExclusive) {
+            await this._executeTracked();
+            return;
+        }
+
+        const outcome = await coordinator.runExclusive(
+            this.getServiceName(),
+            () => this._executeTracked(),
+            {
+                ttlMs: this._clusterLockTtlMs,
+                minHoldMs: this._effectiveMinHoldMs(fireDate)
+            }
+        );
+
+        if (outcome.outcome === 'skipped') {
+            this._skipCount += 1;
+            this.getLogger().debug(
+                `Service '${this.getServiceName()}' tick skipped (${outcome.reason}) — runs on another worker`
+            );
+        }
+    }
+
+    /**
+     * Coordinator used for cluster exclusivity. Default: the singleton, or
+     * null without a cluster. Override in tests to inject a coordinator.
+     * @return {ClusterJobCoordinator|null}
+     * @protected
+     */
+    protected _getClusterCoordinator(): ClusterJobCoordinator | null {
+        return ClusterJobCoordinator.hasInstance() ? ClusterJobCoordinator.getInstance() : null;
+    }
+
+    /**
+     * Min-hold time capped at half the cron period, so jobs running every few
+     * seconds are not blocked by their own previous tick.
+     * @param {Date} fireDate
+     * @return {number}
+     * @protected
+     */
+    protected _effectiveMinHoldMs(fireDate?: Date): number {
+        const next = this.getNextRun();
+
+        if (fireDate && next) {
+            const periodMs = next.getTime() - fireDate.getTime();
+
+            if (periodMs > 0) {
+                return Math.min(this._clusterLockMinHoldMs, Math.floor(periodMs / 2));
+            }
+        }
+
+        return this._clusterLockMinHoldMs;
+    }
+
+    /**
+     * Execute `_execute()` with status / counter bookkeeping. Never throws.
+     * @return {ClusterJobBodyResult}
+     * @protected
+     */
+    protected async _executeTracked(): Promise<ClusterJobBodyResult> {
+        const tickStart = Date.now();
+        this._lastRun = new Date();
+        this._inProcessScheduler = true;
+        this._statusScheduler = ServiceStatus.Progress;
+        this._runCount += 1;
+
+        try {
+            await this._execute();
+            this._statusScheduler = ServiceStatus.Success;
+            this._statusMsg = '';
+            this._lastSuccessAt = new Date();
+
+            return {ok: true};
+        } catch (e: unknown) {
+            this._statusScheduler = ServiceStatus.Error;
+            this._failCount += 1;
+
+            const msg = e instanceof Error ? e.message || 'Unknown error' : 'Unknown error';
+            this._statusMsg = msg;
+
+            this.getLogger().error(
+                `Service '${this.getServiceName()}' scheduled run failed: ${msg}`,
+                e
+            );
+
+            return {ok: false, error: msg};
+        } finally {
+            this._lastDurationMs = Date.now() - tickStart;
+            this._inProcessScheduler = false;
+        }
     }
 
     /**
@@ -252,6 +369,23 @@ export abstract class ServiceJobAbstract extends ServiceAbstract {
      */
     public getFailCount(): number {
         return this._failCount;
+    }
+
+    /**
+     * Return the number of ticks skipped since the last start because the job
+     * ran on another worker (cluster lock held) or the shared store failed.
+     * @return {number}
+     */
+    public getSkipCount(): number {
+        return this._skipCount;
+    }
+
+    /**
+     * Does this job run at most once at a time cluster-wide?
+     * @return {boolean}
+     */
+    public isClusterExclusive(): boolean {
+        return this._clusterExclusive;
     }
 
     /**

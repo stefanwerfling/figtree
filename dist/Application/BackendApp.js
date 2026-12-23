@@ -1,6 +1,7 @@
 import path from 'path';
 import { ACL } from '../ACL/ACL.js';
 import { ACLContributionProviders } from '../ACL/ACLContributionProviders.js';
+import { ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
 import { ClusterRegistry } from '../Cluster/ClusterRegistry.js';
 import { Config } from '../Config/Config.js';
 import { ConfigBackend } from '../Config/ConfigBackend.js';
@@ -151,6 +152,9 @@ export class BackendApp {
                 if (ClusterRegistry.hasInstance()) {
                     await ClusterRegistry.getInstance().stop();
                 }
+                if (ClusterJobCoordinator.hasInstance()) {
+                    await ClusterJobCoordinator.getInstance().stop();
+                }
                 await Promise.race([this._serviceManager.stopAll(), timeout]);
                 Logger.getLogger().info('... End.');
             }
@@ -166,6 +170,12 @@ export class BackendApp {
         await this._initServices();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();
+        if (ClusterRegistry.hasInstance()) {
+            if (!ClusterJobCoordinator.hasInstance()) {
+                ClusterJobCoordinator.initialize(ClusterRegistry.getInstance().getStore());
+            }
+            await ClusterJobCoordinator.getInstance().start();
+        }
         await this._serviceManager.startAll();
         if (ClusterRegistry.hasInstance()) {
             const registry = ClusterRegistry.getInstance();

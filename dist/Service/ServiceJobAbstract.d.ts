@@ -1,7 +1,9 @@
 import { ServiceStatus, ServiceType } from 'figtree-schemas';
 import { Job } from 'node-schedule';
+import { ClusterJob, ClusterJobBodyResult } from '../Cluster/ClusterJob.js';
+import { ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
 import { ServiceAbstract } from './ServiceAbstract.js';
-export declare abstract class ServiceJobAbstract extends ServiceAbstract {
+export declare abstract class ServiceJobAbstract extends ServiceAbstract implements ClusterJob {
     protected _scheduler: Job | null;
     protected _lastRun: Date | null;
     protected _cron: string;
@@ -12,11 +14,19 @@ export declare abstract class ServiceJobAbstract extends ServiceAbstract {
     protected _lastDurationMs: number | null;
     protected _runCount: number;
     protected _failCount: number;
+    protected _skipCount: number;
+    protected _clusterExclusive: boolean;
+    protected _clusterLockTtlMs: number;
+    protected _clusterLockMinHoldMs: number;
     constructor(serviceName?: string, serviceDependencies?: string[]);
     isProcessScheduler(): boolean;
     getStatusScheduler(): ServiceStatus;
     protected abstract _execute(): Promise<void>;
     start(): Promise<void>;
+    protected _runTick(fireDate?: Date): Promise<void>;
+    protected _getClusterCoordinator(): ClusterJobCoordinator | null;
+    protected _effectiveMinHoldMs(fireDate?: Date): number;
+    protected _executeTracked(): Promise<ClusterJobBodyResult>;
     stop(forced?: boolean): Promise<void>;
     reload(): Promise<void>;
     changeSchedule(cronExpression: string): Promise<void>;
@@ -26,6 +36,8 @@ export declare abstract class ServiceJobAbstract extends ServiceAbstract {
     getLastDurationMs(): number | null;
     getRunCount(): number;
     getFailCount(): number;
+    getSkipCount(): number;
+    isClusterExclusive(): boolean;
     getCron(): string;
     static buildCron({ minute, hour, day }: {
         minute?: string | number;

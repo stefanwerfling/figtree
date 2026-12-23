@@ -4,9 +4,10 @@ import {Logger, ServiceJobAbstract} from 'figtree';
 /**
  * Demo cron job — fires every minute and logs.
  *
- * Registered with the `['cron']` role filter so it only runs on the cron
- * worker. In a multi-host setup, gate it additionally behind a `ClusterLeader`
- * so it runs exactly once cluster-wide.
+ * Registered with the `['cron']` role filter so it only runs on cron workers.
+ * Cron jobs are cluster-exclusive by default (`ClusterJobCoordinator`): with
+ * several cron workers — on one host (IPC) or many hosts (Redis) — every tick
+ * runs exactly once, and a run never overlaps with the next tick.
  */
 export class HelloCronJob extends ServiceJobAbstract {
 

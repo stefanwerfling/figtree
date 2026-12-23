@@ -99,6 +99,16 @@ export abstract class SharedStore {
     public abstract decrement(key: string): Promise<void>;
 
     /**
+     * Current time of the shared backend in epoch milliseconds, or `null`
+     * when the store has no clock of its own (IPC: every worker shares the
+     * host clock). Used to detect clock skew between hosts.
+     * @return {number|null}
+     */
+    public async serverTime(): Promise<number | null> {
+        return null;
+    }
+
+    /**
      * Publish a message to all subscribers of a channel — across all workers
      * (and across hosts when using the Redis implementation).
      * The publishing process also receives the message via its own subscribers.

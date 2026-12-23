@@ -12,6 +12,7 @@ export declare class RedisSharedStore extends SharedStore {
     set<T = any>(key: string, value: T, ttlMs?: number): Promise<void>;
     increment(key: string, windowMs: number): Promise<SharedStoreCounter>;
     decrement(key: string): Promise<void>;
+    serverTime(): Promise<number | null>;
     keys(prefix?: string): Promise<string[]>;
     has(key: string): Promise<boolean>;
     delete(key: string): Promise<void>;

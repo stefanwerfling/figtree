@@ -437,11 +437,53 @@ If `ClusterRegistry` is not initialized, the endpoint falls back to a local-only
 
 ACL: by default the same right as `/v1/service/status`; override with `accessRights.clusterStatus` on the `ServiceRoute` constructor if you need a different rule.
 
+## Cron jobs
+
+`ServiceJobAbstract` jobs are coordinated through a `ClusterJobCoordinator` — the bridge between the scheduler and the cluster. Jobs only talk to the coordinator; it hides leases, hosts and the store backend.
+
+```
+ServiceJobAbstract ──tick──▶ ClusterJobCoordinator ──▶ SharedStore (IPC | Redis)
+   (no cluster: runs          • per-job lease            • cron:lock:<name>   (lease)
+    directly, as before)      • clock-skew check         • cron:state:<name>  (last run / running on)
+                              • job state
+```
+
+`BackendApp.start()` initializes the coordinator on the `ClusterRegistry` store **before** `startAll()`, so the first tick is already exclusive. To use your own instance, call `ClusterJobCoordinator.initialize(store, options)` in `_initServices()`.
+
+### How a run works
+
+1. The tick fires on every worker that has the job (role filter still applies).
+2. Each tries to acquire the lease `cron:lock:<name>` (TTL `_clusterLockTtlMs`, default 60 s). One wins, the others skip (`getSkipCount()`).
+3. While `_execute()` runs, the winner renews the lease every ttl/3 — runs longer than the TTL are fine.
+4. After the run the lease is released, but not before `_clusterLockMinHoldMs` (default 5 s) since the start. This absorbs clock skew: a host whose clock lags fires the same tick a bit later and must still find the lock taken.
+5. Success / error, duration and worker are written to `cron:state:<name>`.
+
+Because the lock is per job (not per tick), it also prevents overlap: if a run takes longer than the cron period, the next tick is skipped — on other hosts and on the same worker.
+
+### Options (protected fields on the job)
+
+| Field | Default | Meaning |
+|---|---|---|
+| `_clusterExclusive` | `true` | `false` → no lock, runs on every worker (process-local work, e.g. cache sweep) |
+| `_clusterLockTtlMs` | `60_000` | Lease TTL; decides how fast a crashed host's lock expires |
+| `_clusterLockMinHoldMs` | `5_000` | Minimum lock hold after the start; capped at half the cron period and at half the TTL |
+
+Coordinator options (`ClusterJobCoordinator.initialize(store, {...})`): `skewWarnMs` (default 2000), `skewCheckIntervalMs` (default 10 min, `0` disables), `workerId`.
+
+### Guarantees and limits
+
+- **IPC** → exclusive per host. **Redis** → exclusive across all hosts. The scope is logged at startup; with IPC on several hosts there is *no* cross-host coordination (IPC cannot see other hosts) — use Redis.
+- **Store unreachable** → the tick is skipped (logged as warning). A missed run is preferred over a double run.
+- **Host dies mid-run** → the lease expires after the TTL; the next tick runs on another host. The interrupted run is **not** retried — make jobs idempotent / resumable if that matters.
+- **Lock lost while running** (e.g. a long GC pause beyond the TTL) → logged as warning; the running job is not aborted, so another worker may start the next tick meanwhile.
+- **Clock skew** → measured against Redis `TIME` at startup and every 10 min; > 2 s is logged. Keep hosts NTP-synced; the min-hold time must exceed the expected skew.
+- **Behavior change**: several cron workers used to run every tick each. With a cluster store each tick now runs once — set `_clusterExclusive = false` to keep the old behavior for a job.
+
 ## Leader election
 
 Worker roles solve "run exactly one of these per host". For "run exactly one of these across the entire cluster" — even when multiple hosts are involved — use `ClusterLeader`.
 
-Typical use: a cron worker that should not double-execute on multiple hosts. With `roles: { cron: 1 }` you'd get one cron worker per host; combine with `ClusterLeader` so only one host actually runs the jobs.
+Typical use: one worker must permanently own something — a stream consumer, a migration runner, a single external connection. **Cron jobs do not need a leader**: they are coordinated per run by the `ClusterJobCoordinator` (see [Cron jobs](#cron-jobs)), which has no failover gap and spreads jobs over the hosts.
 
 ### Quick start
 

@@ -14,6 +14,7 @@ export declare abstract class SharedStore {
     abstract keys(prefix?: string): Promise<string[]>;
     abstract increment(key: string, windowMs: number): Promise<SharedStoreCounter>;
     abstract decrement(key: string): Promise<void>;
+    serverTime(): Promise<number | null>;
     abstract publish<T = any>(channel: string, message: T): Promise<void>;
     abstract subscribe<T = any>(channel: string, callback: SharedStoreSubscriber<T>): Promise<void>;
     abstract unsubscribe<T = any>(channel: string, callback?: SharedStoreSubscriber<T>): Promise<void>;

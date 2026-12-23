@@ -101,6 +101,15 @@ export class RedisSharedStore extends SharedStore {
     }
 
     /**
+     * Redis server time (`TIME`) in epoch milliseconds — the shared clock all
+     * hosts can compare against.
+     * @return {number}
+     */
+    public override async serverTime(): Promise<number | null> {
+        return this._client.time();
+    }
+
+    /**
      * Return all keys (in the namespace) matching the given prefix. Returned
      * keys are namespace-stripped — i.e. relative to the configured namespace.
      * @param {string} prefix

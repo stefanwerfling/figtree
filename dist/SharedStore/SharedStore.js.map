@@ -1,1 +1,1 @@
-{"version":3,"file":"SharedStore.js","sourceRoot":"","sources":["../../src/SharedStore/SharedStore.ts"],"names":[],"mappings":"AAqBA,MAAM,OAAgB,WAAW;CAqHhC"}
+{"version":3,"file":"SharedStore.js","sourceRoot":"","sources":["../../src/SharedStore/SharedStore.ts"],"names":[],"mappings":"AAqBA,MAAM,OAAgB,WAAW;IAqFtB,KAAK,CAAC,UAAU;QACnB,OAAO,IAAI,CAAC;IAChB,CAAC;CAwCJ"}

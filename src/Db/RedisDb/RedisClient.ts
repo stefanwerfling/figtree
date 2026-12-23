@@ -439,6 +439,16 @@ export class RedisClient {
     }
 
     /**
+     * Current Redis server time (`TIME`) in epoch milliseconds.
+     * @return {number}
+     */
+    public async time(): Promise<number> {
+        const date = await this._client.time();
+
+        return date.getTime();
+    }
+
+    /**
      * Scan keys matching a glob pattern and return them.
      * @param {string} pattern
      * @return {string[]}

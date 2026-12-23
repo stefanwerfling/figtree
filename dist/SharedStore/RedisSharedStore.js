@@ -34,6 +34,9 @@ export class RedisSharedStore extends SharedStore {
     async decrement(key) {
         return this._client.decrement(key, this._namespace);
     }
+    async serverTime() {
+        return this._client.time();
+    }
     async keys(prefix) {
         const nsPrefix = this._namespace ? `${this._namespace}:` : '';
         const pattern = `${nsPrefix}${prefix ?? ''}*`;

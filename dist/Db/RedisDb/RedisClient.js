@@ -201,6 +201,10 @@ export class RedisClient {
             arguments: []
         });
     }
+    async time() {
+        const date = await this._client.time();
+        return date.getTime();
+    }
     async scanKeys(pattern) {
         if (!this.isConnected()) {
             return [];

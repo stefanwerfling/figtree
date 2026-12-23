@@ -504,7 +504,7 @@ protected override async _initServices(): Promise<void> {
     // runs only on http workers
     this._serviceManager.add(new HttpService(), ['http']);
 
-    // runs only on the cron worker (singleton in the cluster)
+    // runs only on cron workers — and each tick exactly once cluster-wide (see "Cron jobs in a cluster")
     this._serviceManager.add(new MyReportJob(), ['cron']);
 }
 ```
@@ -540,7 +540,7 @@ protected override async _initServices(): Promise<void> {
 
 ### Leader election
 
-For tasks that must run exactly once cluster-wide (cron master, migration runner, scheduled cleanup) regardless of how many hosts are running, use `ClusterLeader`:
+For tasks where one worker must *permanently own* something cluster-wide (stream consumer, migration runner, external connection) regardless of how many hosts are running, use `ClusterLeader`. Cron jobs do not need it — they are coordinated per run (see [Cron jobs in a cluster](#cron-jobs-in-a-cluster)).
 
 ```typescript
 import { ClusterLeader } from 'figtree';
@@ -556,6 +556,32 @@ await leader.start();
 Backed by an atomic distributed lease (Redis `SET NX PX` + tiny Lua scripts for compare-and-set, IPC for single-host). At-most-one leader cluster-wide; failover on the order of the lease TTL.
 
 For the full picture (architecture diagram, custom publishables, Pub/Sub, leases) see [`doc/cluster.md`](doc/cluster.md).
+
+### Cron jobs in a cluster
+
+As soon as a cluster SharedStore exists, `BackendApp` sets up a `ClusterJobCoordinator` on it, and every `ServiceJobAbstract` becomes **cluster-exclusive**: each run holds the lease `cron:lock:<job name>`, so
+
+- a tick fired on several cron workers / hosts executes **exactly once**,
+- a run never overlaps with the next tick (a tick that finds the lock taken is skipped — `getSkipCount()`),
+- a host that dies mid-run loses the lock after its TTL and the next tick runs elsewhere (the interrupted run is not retried).
+
+```typescript
+export class ReportJob extends ServiceJobAbstract {
+    protected override _cron = '*/5 * * * *';
+
+    // defaults — only override when needed:
+    protected override _clusterExclusive = true;        // false → runs on every worker (e.g. local cache sweep)
+    protected override _clusterLockTtlMs = 60_000;      // renewed every ttl/3 while running → long runs are fine
+    protected override _clusterLockMinHoldMs = 5_000;   // lock held at least this long → absorbs clock skew
+
+    protected override async _execute(): Promise<void> { /* ... */ }
+}
+```
+
+- **IPC** store → exclusive per host. **Redis** store → exclusive across all hosts. The coordinator logs the scope at startup.
+- The local clock is compared with Redis `TIME` at startup and every 10 min; a drift > 2 s is logged as a warning (sync the hosts via NTP or raise the min-hold time).
+- If the store is unreachable, the tick is **skipped** — a missed run is preferred over a double run.
+- Without a cluster everything runs as before.
 
 ### Sessions & rate limits in a cluster
 
