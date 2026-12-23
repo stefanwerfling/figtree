@@ -111,6 +111,7 @@ npm run compile      # Incremental TypeScript compile (tsc --project tsconfig.js
 npm run clean        # Remove dist directory
 npm test             # Run all tests once (vitest run)
 npm run test:watch   # Run tests in watch mode
+npm run test:redis   # Redis integration tests against a throw-away Docker container (redis:7-alpine, 127.0.0.1:6390, DB 15)
 
 # Lint (ESLint v9 + legacy .eslintrc.json — flag ESLINT_USE_FLAT_CONFIG=false required)
 ESLINT_USE_FLAT_CONFIG=false npx eslint 'src/**/*.ts' 'tests/**/*.ts'
@@ -141,7 +142,13 @@ tests/
     Utils/           # StringHelper, IPHelper, DateHelper, BufferHelper
   integration/
     Routes/          # DefaultRoute + BruteForceProtection via supertest
+    Server/          # shared session / rate limit across two "workers" (IPCSharedStore)
+    Redis/           # real Redis: RedisSharedStore, RedisLease, ClusterLeader, shared HTTP state
+  helpers/
+    redis.ts         # SKIP_REDIS, RedisTestEnv (per-file namespace + teardown), waitFor
 ```
+
+- Redis tests are skipped unless `FIGTREE_TEST_REDIS_URL` is set (e.g. `redis://127.0.0.1:6390/15`); `npm run test:redis` sets it and manages the container. Each test file uses its own `ft-test-*` namespace and cleans up.
 
 - Unit tests run without a database or network.
 - Integration route tests spin up a minimal Express app in `beforeAll` with `express-session` middleware — required because `DefaultRoute` accesses `req.session.id` in its catch block.

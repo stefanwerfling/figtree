@@ -50,12 +50,11 @@ export class RedisSharedStore extends SharedStore {
         return this._client.unlink(key, this._namespace);
     }
     async clear() {
-        if (this._namespace) {
-            await this._client.clearNamespace(this._namespace);
+        if (!this._namespace) {
+            throw new Error('RedisSharedStore::clear: refusing to clear without a namespace — this would flush the whole ' +
+                'Redis database. Use a namespace, or call RedisClient.clearAll() explicitly.');
         }
-        else {
-            await this._client.clearAll();
-        }
+        await this._client.clearNamespace(this._namespace);
     }
     async publish(channel, message) {
         await this._client.sendChannel(this._namespacedChannel(channel), JSON.stringify(message));

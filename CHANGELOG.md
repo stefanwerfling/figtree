@@ -10,9 +10,17 @@ All notable changes to this project are documented in this file.
 - `BaseHttpServerOptionSession.cookie_name` and config `httpserver.session.cookie_name` (figtree-schemas) — name of the session cookie, default stays `connect.sid`. Browsers do not separate cookies by port, so two figtree apps under the same host name (e.g. `localhost:3590` and `localhost:8300`) overwrite each other's session and log the user out; give each app its own name.
 - `BaseHttpServerOptionSession.same_site` / `http_only` / `secure` — the session cookie's `SameSite`, `httpOnly` and `Secure` attributes are now configurable. Defaults harden all consumers: `sameSite: 'lax'` (blocks the cookie from riding cross-site POST requests — a CSRF defence that is transparent to non-browser/native clients), `httpOnly: true`, and `secure` defaulting to `ssl_path !== ''` (override when TLS is terminated upstream).
 - `HttpServer._limiterPaths(): string[]` — protected hook for the path prefixes the rate limiter is mounted on (default `['/json/']`). Override to also throttle other surfaces (e.g. a `/mobile/` API whose login/credential endpoints would otherwise be unthrottled and brute-forceable).
+- `SharedStore.increment(key, windowMs)` / `decrement(key)` — atomic fixed-window counters (Redis: one Lua script `INCR` + `PEXPIRE`; IPC: serialized in the master). New abstract methods — custom `SharedStore` subclasses must implement them. New type `SharedStoreCounter`.
+- `SharedStoreSessionStore` — express-session store on top of a `SharedStore`. `BaseHttpServer._getSessionStore()` uses it automatically when a cluster SharedStore is set up, so sessions are shared by all workers (IPC) or all hosts (Redis) — no sticky sessions needed. Logs a warning and falls back to `MemoryStore` when `cluster.enabled` is true but no store exists yet.
+- `SharedStoreRateLimitStore` — express-rate-limit store on top of a `SharedStore`; resolves the cluster store per call (in-memory fallback until a cluster is set up). Used by the `HttpServer` limiter (prefix `rl:http:`, overridable via the new `HttpServer._limiterStore()`) and by `createBruteForceProtection()`, so limits are enforced cluster-wide instead of per worker.
+- `createBruteForceProtection()` options `name` (counter prefix `rl:bf:<name>:` — set it in a cluster) and `store`.
+- `ClusterRegistry.getStore()` and `getClusterSharedStore()` helper.
+- Redis integration tests (`tests/integration/Redis/`, `RedisSharedStore`, `RedisLease`, `ClusterLeader`, shared sessions/limits across two connections). Skipped unless `FIGTREE_TEST_REDIS_URL` is set; `npm run test:redis` runs them against a throw-away Docker container.
 
 ### Changed
 - The session cookie now carries `SameSite=Lax` and `HttpOnly` by default (previously neither was set explicitly). Set `same_site`/`http_only` in the session options to restore the old behaviour if a deployment relied on it.
+- `RedisSharedStore.clear()` now throws when the namespace is empty instead of calling `FLUSHDB` — it previously wiped the entire Redis database. Use `RedisClient.clearAll()` explicitly if that is intended.
+- `createBruteForceProtection()` without `name` now auto-numbers its counter prefix (`bf1`, `bf2`, …). Behaviour without a cluster is unchanged.
 
 ---
 

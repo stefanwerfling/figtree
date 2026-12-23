@@ -112,7 +112,8 @@
     "clean": "rm -rf dist",
     "compile": "tsc --project tsconfig.json",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:redis": "bash scripts/test-redis.sh"
   },
   "type": "module",
   "types": "dist/index.d.ts",

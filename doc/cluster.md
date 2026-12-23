@@ -552,6 +552,10 @@ await store.set('user:42', { name: 'Alice' });
 
 Use this when running multiple `BackendCluster` instances across multiple hosts.
 
+`clear()` only removes keys of the store's own namespace. With an empty namespace it throws instead of flushing the whole Redis database — call `RedisClient.clearAll()` explicitly if you really want that.
+
+The Redis-backed behavior (KV, counters, Pub/Sub, leases, leader election, shared sessions/limits) is covered by integration tests in `tests/integration/Redis/` — run them with `npm run test:redis` (needs Docker).
+
 #### Atomic counters
 
 `get()` + `set()` is a read-modify-write and loses hits under concurrency. For counters use the atomic fixed-window API:

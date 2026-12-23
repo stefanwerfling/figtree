@@ -136,14 +136,21 @@ export class RedisSharedStore extends SharedStore {
     }
 
     /**
-     * Clear the shared store
+     * Clear the shared store — removes only the keys of this store's namespace.
+     *
+     * Throws when the namespace is empty: clearing would otherwise flush the
+     * entire Redis database, including data that does not belong to this store.
+     * Call `RedisClient.clearAll()` explicitly if that is really intended.
      */
     public async clear(): Promise<void> {
-        if (this._namespace) {
-            await this._client.clearNamespace(this._namespace);
-        } else {
-            await this._client.clearAll();
+        if (!this._namespace) {
+            throw new Error(
+                'RedisSharedStore::clear: refusing to clear without a namespace — this would flush the whole ' +
+                'Redis database. Use a namespace, or call RedisClient.clearAll() explicitly.'
+            );
         }
+
+        await this._client.clearNamespace(this._namespace);
     }
 
     /**
