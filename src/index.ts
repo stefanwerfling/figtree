@@ -18,6 +18,7 @@ export {BufferHelper} from './Utils/BufferHelper.js';
 export {StringHelper} from './Utils/StringHelper.js';
 export {DateHelper} from './Utils/DateHelper.js';
 export {IPHelper} from './Utils/IPHelper.js';
+export {TtlCache} from './Utils/TtlCache.js';
 export {SchemaHelperSwaggerIn, SchemaHelperSwaggerReturnParam, SchemaHelper} from './Utils/SchemaHelper.js';
 
 // Crypt ---------------------------------------------------------------------------------------------------------------
@@ -49,6 +50,10 @@ export {DBHelper} from './Db/MariaDb/DBHelper.js';
 export {DbSetupState} from './Db/MariaDb/Defaults/Entities/DbSetupState.js';
 export {DbSetupStateRepository} from './Db/MariaDb/Defaults/Repository/DbSetupStateRepository.js';
 export {CreateTableDbSetupState0000000000001} from './Db/MariaDb/Defaults/Migrations/DbSetupState/1-C.js';
+export {HttpSession} from './Db/MariaDb/Defaults/Entities/HttpSession.js';
+export {HttpSessionRepository} from './Db/MariaDb/Defaults/Repository/HttpSessionRepository.js';
+export {CreateTableHttpSession0000000000002} from './Db/MariaDb/Defaults/Migrations/HttpSession/1-C.js';
+export {DBBatchInserter} from './Db/MariaDb/DBBatchInserter.js';
 export {InfluxDbHelperOptions, InfluxDbHelper} from './Db/InfluxDb/InfluxDbHelper.js';
 export {RedisChannel} from './Db/RedisDb/RedisChannel.js';
 export {RedisSubscribe} from './Db/RedisDb/RedisSubscribe.js';
@@ -129,6 +134,7 @@ export {ITlsClientError} from './Server/HttpServer/Tls/ITlsClientError.js';
 export {ITlsSocket} from './Server/HttpServer/Tls/ITlsSocket.js';
 export {Session} from './Server/HttpServer/Session.js';
 export {SharedStoreSessionStore, SharedStoreSessionStoreOptions} from './Server/HttpServer/SharedStoreSessionStore.js';
+export {DbSessionStore} from './Server/HttpServer/DbSessionStore.js';
 export {SharedStoreRateLimitStore, SharedStoreRateLimitStoreOptions} from './Server/HttpServer/SharedStoreRateLimitStore.js';
 export {HttpRouteLoader, HttpRouteLoaderType} from './Server/HttpServer/HttpRouteLoader.js';
 export {
@@ -236,8 +242,16 @@ export {PluginService} from './Application/Services/PluginService.js';
 export {DBLoaderType, DBLoader} from './Application/Services/MariaDBService/DBLoader.js';
 export {DBSetupHook} from './Application/Services/MariaDBService/DBSetupHook.js';
 export {MariaDBServiceOptions, MariaDBService} from './Application/Services/MariaDBService.js';
+export {DBBatchWriteService} from './Application/Services/DBBatchWriteService.js';
 export {InfluxDBService} from './Application/Services/InfluxDBService.js';
 export {RedisDBService} from './Application/Services/RedisDBService.js';
 export {ChromaDBService} from './Application/Services/ChromaDBService.js';
 export {QdrantDBService} from './Application/Services/QdrantDBService.js';
 export {HttpService, HttpServiceWebSocketOptions} from './Application/Services/HttpService.js';
+
+// Metrics -------------------------------------------------------------------------------------------------------------
+export {Metric, MetricLabels} from './Metrics/Metric.js';
+export {MetricCounter} from './Metrics/MetricCounter.js';
+export {MetricGauge} from './Metrics/MetricGauge.js';
+export {MetricHistogram} from './Metrics/MetricHistogram.js';
+export {MetricRegistry, MetricCollector} from './Metrics/MetricRegistry.js';

@@ -21,6 +21,11 @@ All notable changes to this project are documented in this file.
 - `ServiceManager.getJobs()`, `ServiceJobAbstract.runManually()`, `ClusterRegistryOptions.workerId`, `ClusterJobCoordinator.describeJob()`.
 - `ServiceJobAbstract`: `_clusterExclusive` (default `true`), `_clusterLockTtlMs` (60 s), `_clusterLockMinHoldMs` (5 s, capped at half the cron period), `getSkipCount()`, `isClusterExclusive()`; tick body moved to the protected `_runTick(fireDate?)` / `_executeTracked()`.
 - `SharedStore.serverTime()` (default `null`; Redis: `TIME`) and `RedisClient.time()`.
+- `TtlCache` — in-memory cache with lifetime, size limit and a generation (a load that started before `clear()` is not stored).
+- `DBBatchInserter` + `DBBatchWriteService` — multi-row INSERTs for high-volume rows, flushed every second and on shutdown; failed rows kept, `maxPending` limit.
+- `MetricRegistry`, `MetricCounter`, `MetricGauge`, `MetricHistogram` — Prometheus text format; `render()` sums counters and histograms of all cluster workers.
+- `DbSessionStore` with entity `HttpSession`, `HttpSessionRepository` and migration `CreateTableHttpSession0000000000002` — express-session store in MariaDB for logged-in sessions only.
+- `Logger.workerFilename()` — a cluster worker writes its own log file (`<role><worker id>` in the file name); previously all workers rotated the same file.
 - `ClusterEvents` — Pub/Sub on the cluster store (`ev:<channel>`) with local dispatch without a cluster; `BackendApp.start()` attaches it after `_initServices()`.
 - `ClusterRpc` — `expose(name, handler, {roles})` / `call(name, args, timeoutMs)` (runs directly on a worker of the role, otherwise on one that has it; timeout, error passed on) and `exposeAll` / `gather` (answers of all workers).
 - `ClusterWindowCounter` — fixed-window counter per key on `SharedStore.increment()` with in-memory fallback (e.g. failed sign-ins).

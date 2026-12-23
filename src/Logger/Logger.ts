@@ -1,3 +1,4 @@
+import cluster from 'cluster';
 import * as path from 'path';
 import util from 'util';
 import {Config} from '../Config/Config.js';
@@ -66,6 +67,22 @@ export class Logger {
         }
     }
 
+    /**
+     * File name of this process: inside a cluster worker `<role><worker id>` is inserted before `%DATE%`
+     * (`app-%DATE%.log` → `app-http2-%DATE%.log`) or put in front when there is no `%DATE%`; otherwise unchanged.
+     * @param {string} filename
+     * @return {string}
+     */
+    public static workerFilename(filename: string): string {
+        if (!cluster.isWorker) {
+            return filename;
+        }
+
+        const tag = `${process.env.WORKER_ROLE ?? 'worker'}${cluster.worker?.id ?? process.pid}`;
+
+        return filename.includes('%DATE%') ? filename.replace('%DATE%', `${tag}-%DATE%`) : `${tag}-${filename}`;
+    }
+
     protected static _createLogger(): WinstonLogger {
         const config = Config.getInstance().get();
 
@@ -110,6 +127,9 @@ export class Logger {
                 }
             }
         }
+
+        // a cluster worker writes its own file: several processes must not rotate the same one
+        filename = Logger.workerFilename(filename);
 
         // Clean old logs ------------------------------------------------------------------------------------------
 

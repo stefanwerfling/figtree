@@ -776,6 +776,24 @@ const all = await ClusterRpc.gather('metrics');
 - Without roles every worker answers and the first answer wins; a call that changes state should name a role with exactly one worker.
 - Arguments and results must be JSON. Built on `ClusterEvents` (channels `rpc:<name>`, `gather:<name>`, `rpc-reply`).
 
+### Metrics: `MetricRegistry`
+
+Prometheus metrics (text format 0.0.4): `MetricCounter`, `MetricGauge`, `MetricHistogram` in a `MetricRegistry`. In a cluster `render()` sums up counters and histograms of every worker (`ClusterRpc.gather`); gauges are the values of the rendering worker, set them in a collector.
+
+```typescript
+import { MetricCounter, MetricGauge, MetricRegistry } from 'figtree';
+
+const metrics = new MetricRegistry('app');
+const requests = metrics.add(new MetricCounter('app_http_requests_total', 'HTTP requests'));
+const rss = metrics.add(new MetricGauge('app_memory_bytes', 'RSS'));
+
+metrics.onCollect(() => rss.set(process.memoryUsage().rss));
+await metrics.enableCluster();   // on every worker
+
+requests.inc({ method: 'GET' });
+res.type('text/plain; version=0.0.4').send(await metrics.render());
+```
+
 ### Counters per key: `ClusterWindowCounter`
 
 A fixed-window counter per key (window starts with the first hit) on `SharedStore.increment()`, e.g. failed sign-ins per user name. A client gets no extra tries by landing on another worker; without a cluster it counts in memory.
@@ -819,7 +837,7 @@ With IPC this is shared per host; with Redis across all hosts — sticky session
 ## Caveats
 
 - **Listeners and timers in `appFactory`:** the factory is called once per worker. If you create singletons or listeners outside of services, they will exist per worker — make sure that is intentional.
-- **Logging:** every worker writes to its own log stream. Daily rotation is per-process; use a centralized log collector for production.
+- **Logging:** every worker writes its own log file — `Logger` inserts `<role><worker id>` into the file name (`app-%DATE%.log` → `app-http2-%DATE%.log`), so no two processes rotate the same file. Use a centralized log collector for production.
 - **Singletons across workers:** anything stored in module-level variables is per-worker. Use `SharedStore` for cross-worker coordination.
 - **Sticky sessions:** not needed once a cluster SharedStore is set up — sessions are shared automatically (see [Sessions and rate limits](#sessions-and-rate-limits)). Only if you replace `_getSessionStore()` with a per-process store do you need sticky sessions at the reverse proxy.
 

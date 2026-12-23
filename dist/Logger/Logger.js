@@ -1,3 +1,4 @@
+import cluster from 'cluster';
 import * as path from 'path';
 import util from 'util';
 import { Config } from '../Config/Config.js';
@@ -36,6 +37,13 @@ export class Logger {
             }
         }
     }
+    static workerFilename(filename) {
+        if (!cluster.isWorker) {
+            return filename;
+        }
+        const tag = `${process.env.WORKER_ROLE ?? 'worker'}${cluster.worker?.id ?? process.pid}`;
+        return filename.includes('%DATE%') ? filename.replace('%DATE%', `${tag}-%DATE%`) : `${tag}-${filename}`;
+    }
     static _createLogger() {
         const config = Config.getInstance().get();
         const appName = Config.getInstance().getAppName() ?? 'app';
@@ -71,6 +79,7 @@ export class Logger {
                 }
             }
         }
+        filename = Logger.workerFilename(filename);
         Logger.cleanLogfiles(dirname, parseInt(maxFiles, 10)).catch((e) => {
             console.error('Logger::_createLogger: Failed to clean old log files:', e);
         });

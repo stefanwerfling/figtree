@@ -10,6 +10,7 @@ export declare class Logger {
     protected static _logger: WinstonLogger | null;
     static hasLogger(): boolean;
     static cleanLogfiles(logPath: string, maxDays: number): Promise<void>;
+    static workerFilename(filename: string): string;
     protected static _createLogger(): WinstonLogger;
     static getLogger(): WinstonLogger;
 }

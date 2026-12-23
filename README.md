@@ -354,6 +354,8 @@ protected override _getSessionStore(): Store {
 
 The store passed to `RedisSharedStore` must be connected before the first request (`await store.init()`).
 
+**Sessions in MariaDB:** `DbSessionStore` keeps only logged-in sessions (`session.user.isLogin`) in the table `http_session` — logins survive a restart and are shared by all workers and hosts without a SharedStore. Add the entity `HttpSession` and the migration `CreateTableHttpSession0000000000002` (`CREATE TABLE IF NOT EXISTS`) to your `DBLoader`, return `new DbSessionStore()` from `_getSessionStore()`, and end the sessions of a locked user with `HttpSessionRepository.getInstance().removeByUser(unid)`. Expired rows are swept hourly.
+
 The rate limiter of `HttpServer` (mounted on `_limiterPaths()`, default `/json/`) uses `_limiterStore()` — override it to plug in another express-rate-limit store.
 
 ### Reverse proxy
@@ -386,6 +388,19 @@ export class UserRepository extends DBRepository<UserEntity> {
 ```
 
 **Available transformers** for TypeORM columns: `BoolTransformer`, `IntTransformer`, `DecimalTransformer`, `EncryptionTransformer`, `ZeroPaddingTransformer`.
+
+**Batched inserts** for high-volume rows such as access logs: `DBBatchInserter` collects rows and `DBBatchWriteService` writes them every second (and on shutdown) with multi-row INSERTs, 500 rows per statement.
+
+```typescript
+import { DBBatchInserter, DBBatchWriteService } from 'figtree';
+
+export const ACCESS_LOG = new DBBatchInserter<AccessLog>('access_log', async() => AccessLogRepository.getInstance().getRepository());
+
+this._serviceManager.add(new DBBatchWriteService());   // in _initServices()
+ACCESS_LOG.add(row);                                    // per request, no await
+```
+
+**Caching** loaded rows: `TtlCache<K, V>(ttlMs, maxEntries)` — `get(key, load)`, `clear()` (a load that started before `clear()` is not stored).
 
 ### Redis
 
@@ -656,6 +671,8 @@ For more details see [`doc/cluster.md`](doc/cluster.md).
 - [x] Crypto: PEM helper, certificate generator
 - [x] ACL / RBAC
 - [x] Cluster support with shared state (IPC / Redis)
+  - [x] Events, RPC, mutex, window counters across workers
+  - [x] Prometheus metrics summed over the workers (`MetricRegistry`)
   - [ ] DB history (change tracking)
 
 ---
