@@ -234,6 +234,8 @@ protected override async _initServices(): Promise<void> {
 }
 ```
 
+The same rule is available as `BackendCluster.matchesRole(roles)` (used by `ClusterRpc`): no roles or no `WORKER_ROLE` match everything.
+
 The service is silently skipped when the current `WORKER_ROLE` doesn't match the filter. In single-process mode (no `BackendCluster`), the filter is inactive — every service runs. This means you can develop without thinking about roles.
 
 ### Helpers
@@ -740,6 +742,50 @@ A subscriber callback that throws (sync) or rejects (async) does not affect sibl
 
 - **Order is best-effort.** With Redis Pub/Sub there is no global ordering guarantee across workers; if you need ordering, embed a sequence number in the payload.
 - **At-most-once delivery.** A subscriber that is offline when a message is published will not receive it. For durable delivery, write to a Redis stream or a database table instead.
+
+### Events: `ClusterEvents`
+
+`ClusterEvents` is a thin layer over the cluster store's Pub/Sub that also works without a cluster: then `emit()` calls the handlers of this process directly. Code that invalidates caches or syncs settings therefore needs no mode switch.
+
+```typescript
+import { ClusterEvents } from 'figtree';
+
+await ClusterEvents.on('settings', (msg) => settings.apply(msg));   // any time, e.g. in _initServices()
+ClusterEvents.emitSafe('settings', { key: 'theme', value: 'dark' });   // every worker, this one included
+```
+
+Channels are stored as `ev:<channel>`. `BackendApp.start()` calls `ClusterEvents.start()` right after `_initServices()`, which attaches the registered channels to the store; later `on()` calls are attached at once. `emitSafe()` logs instead of throwing, a failing handler does not stop the others, `off()` removes one handler.
+
+### Calls with an answer: `ClusterRpc`
+
+```typescript
+import { ClusterRpc } from 'figtree';
+
+// on every worker (the role decides who answers)
+await ClusterRpc.expose('storage.gc', async(args) => gc.run(args), { roles: ['jobs'] });
+
+// anywhere: runs directly on a jobs worker / single process, otherwise sent to the jobs worker
+const result = await ClusterRpc.call('storage.gc', { dryRun: true }, 60_000);
+
+// every worker answers, answers arriving within 300 ms are collected
+await ClusterRpc.exposeAll('metrics', async() => localMetrics());
+const all = await ClusterRpc.gather('metrics');
+```
+
+- `call()` rejects after the timeout (default 10 s) and passes the error message of the answering worker on.
+- Without roles every worker answers and the first answer wins; a call that changes state should name a role with exactly one worker.
+- Arguments and results must be JSON. Built on `ClusterEvents` (channels `rpc:<name>`, `gather:<name>`, `rpc-reply`).
+
+### Counters per key: `ClusterWindowCounter`
+
+A fixed-window counter per key (window starts with the first hit) on `SharedStore.increment()`, e.g. failed sign-ins per user name. A client gets no extra tries by landing on another worker; without a cluster it counts in memory.
+
+```typescript
+const failures = new ClusterWindowCounter('auth-fail:', 15 * 60_000);
+
+if (await failures.count(username) >= 5) { return blocked(); }
+if (!passwordOk) { await failures.add(username); } else { await failures.reset(username); }
+```
 - **No replay.** Pub/Sub does not retain history.
 
 ## Sessions and rate limits

@@ -3,6 +3,7 @@ import path from 'path';
 import {Schema} from 'vts';
 import {ACL} from '../ACL/ACL.js';
 import {ACLContributionProviders} from '../ACL/ACLContributionProviders.js';
+import {ClusterEvents} from '../Cluster/ClusterEvents.js';
 import {ClusterJobCoordinator} from '../Cluster/ClusterJobCoordinator.js';
 import {ClusterRegistry} from '../Cluster/ClusterRegistry.js';
 import {Config} from '../Config/Config.js';
@@ -301,6 +302,9 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
         await this._initServices();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();
+
+        // Cluster set up → attach the ClusterEvents handlers registered so far (no-op without cluster).
+        await ClusterEvents.start();
 
         // Cluster set up → cron jobs coordinate through the same SharedStore.
         // Started BEFORE startAll() so the first tick is already exclusive.

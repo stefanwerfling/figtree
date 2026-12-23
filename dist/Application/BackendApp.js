@@ -1,6 +1,7 @@
 import path from 'path';
 import { ACL } from '../ACL/ACL.js';
 import { ACLContributionProviders } from '../ACL/ACLContributionProviders.js';
+import { ClusterEvents } from '../Cluster/ClusterEvents.js';
 import { ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
 import { ClusterRegistry } from '../Cluster/ClusterRegistry.js';
 import { Config } from '../Config/Config.js';
@@ -170,6 +171,7 @@ export class BackendApp {
         await this._initServices();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();
+        await ClusterEvents.start();
         if (ClusterRegistry.hasInstance()) {
             if (!ClusterJobCoordinator.hasInstance()) {
                 ClusterJobCoordinator.initialize(ClusterRegistry.getInstance().getStore());

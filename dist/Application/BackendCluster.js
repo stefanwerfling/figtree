@@ -12,6 +12,13 @@ export class BackendCluster {
     static getWorkerRole() {
         return process.env.WORKER_ROLE ?? DEFAULT_ROLE;
     }
+    static matchesRole(roles) {
+        const current = process.env.WORKER_ROLE;
+        if (!roles || roles.length === 0 || !current) {
+            return true;
+        }
+        return roles.includes(current);
+    }
     _roleAssignments;
     _appFactory;
     _shutdownTimeoutMs;

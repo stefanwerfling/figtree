@@ -101,6 +101,23 @@ export class BackendCluster {
     }
 
     /**
+     * Does the current worker belong to one of the roles — the same rule as the role filter of
+     * `ServiceManager.add()`: no roles (or an empty list) match every worker, and without `WORKER_ROLE`
+     * (single process, or a cluster without roles) every list matches.
+     * @param {string[]} roles
+     * @return {boolean}
+     */
+    public static matchesRole(roles?: string[]): boolean {
+        const current = process.env.WORKER_ROLE;
+
+        if (!roles || roles.length === 0 || !current) {
+            return true;
+        }
+
+        return roles.includes(current);
+    }
+
+    /**
      * Flat list of role names — one entry per worker. `null` means "no role".
      * @private
      */

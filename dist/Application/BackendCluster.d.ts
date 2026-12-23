@@ -18,6 +18,7 @@ export type BackendClusterOptions = {
 export declare class BackendCluster {
     static getWorkerId(): string;
     static getWorkerRole(): string;
+    static matchesRole(roles?: string[]): boolean;
     private readonly _roleAssignments;
     private readonly _appFactory;
     private readonly _shutdownTimeoutMs;

@@ -21,6 +21,10 @@ All notable changes to this project are documented in this file.
 - `ServiceManager.getJobs()`, `ServiceJobAbstract.runManually()`, `ClusterRegistryOptions.workerId`, `ClusterJobCoordinator.describeJob()`.
 - `ServiceJobAbstract`: `_clusterExclusive` (default `true`), `_clusterLockTtlMs` (60 s), `_clusterLockMinHoldMs` (5 s, capped at half the cron period), `getSkipCount()`, `isClusterExclusive()`; tick body moved to the protected `_runTick(fireDate?)` / `_executeTracked()`.
 - `SharedStore.serverTime()` (default `null`; Redis: `TIME`) and `RedisClient.time()`.
+- `ClusterEvents` — Pub/Sub on the cluster store (`ev:<channel>`) with local dispatch without a cluster; `BackendApp.start()` attaches it after `_initServices()`.
+- `ClusterRpc` — `expose(name, handler, {roles})` / `call(name, args, timeoutMs)` (runs directly on a worker of the role, otherwise on one that has it; timeout, error passed on) and `exposeAll` / `gather` (answers of all workers).
+- `ClusterWindowCounter` — fixed-window counter per key on `SharedStore.increment()` with in-memory fallback (e.g. failed sign-ins).
+- `BackendCluster.matchesRole(roles)` — the role rule of `ServiceManager.add()` as a helper.
 - `ClusterMutex` (`run(fn)`, `runIfCluster(name, fn)`) — cluster-wide mutual exclusion on a `ClusterLease`: waits for the lease, renews it while `fn` runs, releases it afterwards. Options `ttlMs`, `retryMs`, `maxWaitMs`.
 - `MariaDBService` options `clusterLock` (default `true`) and `clusterLockMaxWaitMs` — in a cluster, connect + migrations + setup hooks run under `ClusterMutex` `figtree:db-setup:<service name>`, one worker at a time; the others find nothing pending afterwards.
 - `bootstrap()` option `roles` (map or function of the effective cluster block) — the app sets the worker roles; `cluster.roles` from the config is ignored with a warning.
