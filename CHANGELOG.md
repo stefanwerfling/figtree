@@ -26,6 +26,7 @@ All notable changes to this project are documented in this file.
 ### Changed
 - The session cookie now carries `SameSite=Lax` and `HttpOnly` by default (previously neither was set explicitly). Set `same_site`/`http_only` in the session options to restore the old behaviour if a deployment relied on it.
 - `RedisSharedStore.clear()` now throws when the namespace is empty instead of calling `FLUSHDB` — it previously wiped the entire Redis database. Use `RedisClient.clearAll()` explicitly if that is intended.
+- **Fix:** `POST /v1/service/invoke` checked `accessRights.stop` instead of `accessRights.invoke`. It now checks `invoke` — if you granted these rights differently, review who may invoke services.
 - `ServiceManager.invokeService()` now returns `ServiceInvokeResult` instead of `void`, and throws when a cluster-wide invoke finds the job busy or nowhere.
 - **Cron jobs in a cluster run each tick once**: with a cluster SharedStore, several workers/hosts holding the same job no longer all execute it — one wins the lock, the others skip. Set `_clusterExclusive = false` on a job to keep running it on every worker.
 - `examples/cluster`: removed the log-only `ClusterLeader` cron gate (jobs are exclusive by default now); added `LocalCacheSweepJob` as opt-out example.

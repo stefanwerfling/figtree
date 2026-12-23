@@ -297,7 +297,7 @@ export class ServiceRoute extends DefaultRoute {
             tags: ['service'],
             bodySchema: SchemaServiceByNameRequest,
             responseBodySchema: SchemaDefaultReturn,
-            aclRight: this._accessRights?.stop
+            aclRight: this._accessRights?.invoke
         });
         return super.getExpressRouter();
     }
