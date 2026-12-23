@@ -1,7 +1,30 @@
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {ClusterJobCoordinator} from '../../../src/Cluster/ClusterJobCoordinator.js';
+import {ClusterRegistry} from '../../../src/Cluster/ClusterRegistry.js';
+import {ServiceJobAbstract} from '../../../src/Service/ServiceJobAbstract.js';
 import {RedisSharedStore} from '../../../src/SharedStore/RedisSharedStore.js';
+import {pollUntil} from '../../helpers/wait.js';
 import {RedisTestEnv, SKIP_REDIS, sleep, testNamespace} from '../../helpers/redis.js';
+
+class RemoteJob extends ServiceJobAbstract {
+
+    public executions = 0;
+
+    public constructor(private readonly _coord: ClusterJobCoordinator) {
+        super('remote_job');
+        this._cron = '0 0 1 1 *';
+        this._clusterLockMinHoldMs = 0;
+    }
+
+    protected override _getClusterCoordinator(): ClusterJobCoordinator {
+        return this._coord;
+    }
+
+    protected override async _execute(): Promise<void> {
+        this.executions += 1;
+    }
+
+}
 
 describe.skipIf(SKIP_REDIS)('ClusterJobCoordinator against a real Redis (two hosts)', () => {
 
@@ -71,6 +94,49 @@ describe.skipIf(SKIP_REDIS)('ClusterJobCoordinator against a real Redis (two hos
 
         expect(meanwhile).toEqual({outcome: 'skipped', reason: 'locked'});
         expect(await running).toEqual({outcome: 'ran', ok: true});
+    });
+
+    it('invokes a job living only on host B from host A, and both see it in the cluster view', async() => {
+        const registryA = new ClusterRegistry(storeA, {workerId: 'hostA:1', heartbeatMs: 60_000});
+        const registryB = new ClusterRegistry(storeB, {workerId: 'hostB:1', heartbeatMs: 60_000});
+        const coordA = new ClusterJobCoordinator(storeA, {
+            workerId: 'hostA:1', registry: registryA, skewCheckIntervalMs: 0, invokeTimeoutMs: 1000
+        });
+        const coordB = new ClusterJobCoordinator(storeB, {
+            workerId: 'hostB:1', registry: registryB, skewCheckIntervalMs: 0, invokeTimeoutMs: 1000
+        });
+        const job = new RemoteJob(coordB);
+
+        coordA.setJobsProvider(() => []);
+        coordB.setJobsProvider(() => [job]);
+        registryA.register(coordA);
+        registryB.register(coordB);
+
+        await job.start();
+        await coordA.start();
+        await coordB.start();
+        await registryA.start();
+        await registryB.start();
+
+        try {
+            expect(await coordA.invoke('remote_job')).toEqual({status: 'started', workerId: 'hostB:1'});
+
+            await pollUntil(async() => (await coordA.getState('remote_job'))?.lastResult === 'success');
+
+            expect(job.executions).toBe(1);
+
+            const view = (await coordA.getClusterJobs()).find((j) => j.name === 'remote_job');
+            expect(Object.keys(view?.workers ?? {})).toEqual(['hostB:1']);
+            expect(view?.state).toMatchObject({lastRunBy: 'hostB:1', lastResult: 'success'});
+
+            expect(await coordA.invoke('missing_job', 300)).toEqual({status: 'not-found'});
+        } finally {
+            await job.stop(true);
+            await registryA.stop();
+            await registryB.stop();
+            await coordA.stop();
+            await coordB.stop();
+        }
     });
 
 });

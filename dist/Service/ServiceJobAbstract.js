@@ -46,20 +46,29 @@ export class ServiceJobAbstract extends ServiceAbstract {
         this._status = ServiceStatus.Success;
         this._inProcess = false;
     }
-    async _runTick(fireDate) {
+    async _runTick(fireDate, onStart) {
         const coordinator = this._getClusterCoordinator();
         if (coordinator === null || !this._clusterExclusive) {
-            await this._executeTracked();
-            return;
+            onStart?.();
+            const result = await this._executeTracked();
+            return { outcome: 'ran', ok: result.ok };
         }
         const outcome = await coordinator.runExclusive(this.getServiceName(), () => this._executeTracked(), {
             ttlMs: this._clusterLockTtlMs,
-            minHoldMs: this._effectiveMinHoldMs(fireDate)
+            minHoldMs: this._effectiveMinHoldMs(fireDate),
+            onStart: onStart
         });
         if (outcome.outcome === 'skipped') {
             this._skipCount += 1;
             this.getLogger().debug(`Service '${this.getServiceName()}' tick skipped (${outcome.reason}) — runs on another worker`);
         }
+        return outcome;
+    }
+    async runManually(onStart) {
+        if (this._scheduler === null) {
+            return null;
+        }
+        return this._runTick(undefined, onStart);
     }
     _getClusterCoordinator() {
         return ClusterJobCoordinator.hasInstance() ? ClusterJobCoordinator.getInstance() : null;

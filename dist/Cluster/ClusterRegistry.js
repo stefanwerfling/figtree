@@ -27,6 +27,7 @@ export class ClusterRegistry {
     _store;
     _heartbeatMs;
     _ttlMs;
+    _workerId;
     _items = [];
     _timer = null;
     _running = false;
@@ -34,6 +35,10 @@ export class ClusterRegistry {
         this._store = store;
         this._heartbeatMs = options?.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
         this._ttlMs = options?.ttlMs ?? DEFAULT_TTL_MS;
+        this._workerId = options?.workerId ?? null;
+    }
+    getWorkerId() {
+        return this._workerId ?? BackendCluster.getWorkerId();
     }
     getStore() {
         return this._store;
@@ -48,7 +53,7 @@ export class ClusterRegistry {
         if (index >= 0) {
             this._items.splice(index, 1);
         }
-        const key = ClusterRegistry.buildKey(item.getNamespace(), BackendCluster.getWorkerId());
+        const key = ClusterRegistry.buildKey(item.getNamespace(), this.getWorkerId());
         try {
             await this._store.delete(key);
         }
@@ -77,7 +82,7 @@ export class ClusterRegistry {
             clearInterval(this._timer);
             this._timer = null;
         }
-        const workerId = BackendCluster.getWorkerId();
+        const workerId = this.getWorkerId();
         await Promise.all(this._items.map(async (item) => {
             const key = ClusterRegistry.buildKey(item.getNamespace(), workerId);
             try {
@@ -102,12 +107,12 @@ export class ClusterRegistry {
         return result;
     }
     async queryOwn(namespace) {
-        const key = ClusterRegistry.buildKey(namespace, BackendCluster.getWorkerId());
+        const key = ClusterRegistry.buildKey(namespace, this.getWorkerId());
         const value = await this._store.get(key);
         return value ?? null;
     }
     async _tick() {
-        const workerId = BackendCluster.getWorkerId();
+        const workerId = this.getWorkerId();
         await Promise.all(this._items.map(async (item) => {
             try {
                 const data = await Promise.resolve(item.serialize());

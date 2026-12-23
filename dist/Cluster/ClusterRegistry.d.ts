@@ -3,6 +3,7 @@ import { ClusterPublishable } from './ClusterPublishable.js';
 export type ClusterRegistryOptions = {
     heartbeatMs?: number;
     ttlMs?: number;
+    workerId?: string;
 };
 export declare class ClusterRegistry {
     private static _instance;
@@ -14,10 +15,12 @@ export declare class ClusterRegistry {
     private readonly _store;
     private readonly _heartbeatMs;
     private readonly _ttlMs;
+    private readonly _workerId;
     private readonly _items;
     private _timer;
     private _running;
     constructor(store: SharedStore, options?: ClusterRegistryOptions);
+    getWorkerId(): string;
     getStore(): SharedStore;
     register(item: ClusterPublishable): void;
     unregister(item: ClusterPublishable): Promise<void>;

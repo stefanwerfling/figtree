@@ -470,6 +470,48 @@ Because the lock is per job (not per tick), it also prevents overlap: if a run t
 
 Coordinator options (`ClusterJobCoordinator.initialize(store, {...})`): `skewWarnMs` (default 2000), `skewCheckIntervalMs` (default 10 min, `0` disables), `workerId`.
 
+### Cluster job view
+
+`GET /v1/service/jobs/cluster` (`ServiceRoute`, ACL `clusterStatus ?? status`) — or `ClusterJobCoordinator.getInstance().getClusterJobs()`:
+
+```jsonc
+{
+  "statusCode": "ok",
+  "scope": "cluster",                    // "cluster" (Redis) | "host" (IPC) | "custom" | "local" (no cluster)
+  "jobs": [{
+    "name": "report",
+    "workers": {                         // every worker that has the job (role filter)
+      "host1:1234": { "cron": "*/5 * * * *", "exclusive": true, "nextRun": "…",
+                      "runCount": 3, "skipCount": 9, "failCount": 0, "running": false },
+      "host2:5678": { … }
+    },
+    "state": { "runningOn": null, "runningSince": null, "lastRunBy": "host2:5678",
+               "lastRunAt": "…", "lastResult": "success", "lastError": null, "lastDurationMs": 812 },
+    "locked": false,                     // lock held (running, or within min-hold)
+    "stale": false                       // runningOn set but lock gone → holder died mid-run
+  }]
+}
+```
+
+- `workers` comes from the `ClusterRegistry` (namespace `cron-jobs`, published by each worker's coordinator) and lags up to one heartbeat (default 10 s) for *other* workers; the answering worker's own entry is live.
+- `state` and `locked` are read directly from the store — always live.
+
+### Invoke
+
+`POST /v1/service/invoke` → `ServiceManager.invokeService(name)`. With a coordinator, a cluster-exclusive job — or a job not registered on the answering worker at all — is invoked **cluster-wide** via Pub/Sub (`cron:invoke`):
+
+1. Every worker that has the job calls `runManually()`, which goes through the same lock as a scheduled tick.
+2. The worker that gets the lock answers `started`; the others answer `busy` (or nothing if they do not have the job).
+3. `invoke()` resolves on the first `started`, as soon as all known holders answered, or after `invokeTimeoutMs` (default 3 s).
+
+| Result | HTTP response |
+|---|---|
+| started | `200`, `msg: "started on <worker>"` (the run continues in the background) |
+| busy | error `Service <name> is already running on <worker>` |
+| no holder answered | error `Service not found: <name>` (also when the job is stopped everywhere) |
+
+Non-exclusive jobs start on **every** worker that has them. Without a coordinator the old local behavior applies.
+
 ### Guarantees and limits
 
 - **IPC** → exclusive per host. **Redis** → exclusive across all hosts. The scope is logged at startup; with IPC on several hosts there is *no* cross-host coordination (IPC cannot see other hosts) — use Redis.

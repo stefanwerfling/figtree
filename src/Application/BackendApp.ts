@@ -309,7 +309,9 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
                 ClusterJobCoordinator.initialize(ClusterRegistry.getInstance().getStore());
             }
 
-            await ClusterJobCoordinator.getInstance().start();
+            const coordinator = ClusterJobCoordinator.getInstance();
+            coordinator.setJobsProvider(() => this._serviceManager.getJobs());
+            await coordinator.start();
         }
 
         await this._serviceManager.startAll();
@@ -320,6 +322,11 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
         if (ClusterRegistry.hasInstance()) {
             const registry = ClusterRegistry.getInstance();
             registry.register(this._serviceManager);
+
+            if (ClusterJobCoordinator.hasInstance()) {
+                registry.register(ClusterJobCoordinator.getInstance());
+            }
+
             await registry.start();
         }
 

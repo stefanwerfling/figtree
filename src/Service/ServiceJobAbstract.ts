@@ -1,6 +1,6 @@
 import {ServiceStatus, ServiceType} from 'figtree-schemas';
 import {Job, scheduleJob} from 'node-schedule';
-import {ClusterJob, ClusterJobBodyResult} from '../Cluster/ClusterJob.js';
+import {ClusterJob, ClusterJobBodyResult, ClusterJobRunOutcome} from '../Cluster/ClusterJob.js';
 import {
     CLUSTER_JOB_DEFAULT_MIN_HOLD_MS,
     CLUSTER_JOB_DEFAULT_TTL_MS,
@@ -180,14 +180,18 @@ export abstract class ServiceJobAbstract extends ServiceAbstract implements Clus
      * executes when this worker gets the job's cluster lock — otherwise it is
      * skipped (`getSkipCount()`). Without a coordinator it executes directly.
      * @param {Date} fireDate
+     * @param {Function} onStart fires right before `_execute()` starts
+     * @return {ClusterJobRunOutcome}
      * @protected
      */
-    protected async _runTick(fireDate?: Date): Promise<void> {
+    protected async _runTick(fireDate?: Date, onStart?: () => void): Promise<ClusterJobRunOutcome> {
         const coordinator = this._getClusterCoordinator();
 
         if (coordinator === null || !this._clusterExclusive) {
-            await this._executeTracked();
-            return;
+            onStart?.();
+            const result = await this._executeTracked();
+
+            return {outcome: 'ran', ok: result.ok};
         }
 
         const outcome = await coordinator.runExclusive(
@@ -195,7 +199,8 @@ export abstract class ServiceJobAbstract extends ServiceAbstract implements Clus
             () => this._executeTracked(),
             {
                 ttlMs: this._clusterLockTtlMs,
-                minHoldMs: this._effectiveMinHoldMs(fireDate)
+                minHoldMs: this._effectiveMinHoldMs(fireDate),
+                onStart: onStart
             }
         );
 
@@ -205,6 +210,23 @@ export abstract class ServiceJobAbstract extends ServiceAbstract implements Clus
                 `Service '${this.getServiceName()}' tick skipped (${outcome.reason}) — runs on another worker`
             );
         }
+
+        return outcome;
+    }
+
+    /**
+     * Run the job now — used by the cluster-wide invoke. Honors the cluster
+     * lock for exclusive jobs. Returns null when the job is not started on
+     * this worker.
+     * @param {Function} onStart fires when this worker actually starts executing
+     * @return {ClusterJobRunOutcome|null}
+     */
+    public async runManually(onStart?: () => void): Promise<ClusterJobRunOutcome | null> {
+        if (this._scheduler === null) {
+            return null;
+        }
+
+        return this._runTick(undefined, onStart);
     }
 
     /**

@@ -1,7 +1,11 @@
 import { ServiceInfoEntry } from 'figtree-schemas';
 import { ClusterPublishable } from '../Cluster/ClusterPublishable.js';
 import { ServiceAbstract, ServiceLogSnapshot } from './ServiceAbstract.js';
+import { ServiceJobAbstract } from './ServiceJobAbstract.js';
 export declare const SERVICE_MANAGER_NAMESPACE = "service-manager";
+export type ServiceInvokeResult = {
+    ranOn: string | null;
+};
 export declare const DEFAULT_START_ALL_TIMEOUT_MS = 30000;
 export declare const DEFAULT_MONITOR_INTERVAL_MS = 5000;
 export declare const DEFAULT_HEALTH_CHECK_INTERVAL_MS = 30000;
@@ -23,6 +27,7 @@ export declare class ServiceManager implements ClusterPublishable {
     constructor(options?: ServiceManagerOptions);
     add(service: ServiceAbstract, roles?: string[]): void;
     getByName(name: string): ServiceAbstract | null;
+    getJobs(): ServiceJobAbstract[];
     getInfoList(): ServiceInfoEntry[];
     protected _startService(service: ServiceAbstract): Promise<void>;
     private _checkForCycles;
@@ -38,7 +43,7 @@ export declare class ServiceManager implements ClusterPublishable {
     private _stopRecursive;
     getNamespace(): string;
     serialize(): ServiceInfoEntry[];
-    invokeService(name: string): Promise<void>;
+    invokeService(name: string): Promise<ServiceInvokeResult>;
     enableServiceLog(name: string, maxLines?: number): void;
     disableServiceLog(name: string): void;
     getServiceLog(name: string): ServiceLogSnapshot;

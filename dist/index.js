@@ -46,7 +46,7 @@ export { ClusterLease } from './Cluster/ClusterLease.js';
 export { ClusterLeader } from './Cluster/ClusterLeader.js';
 export { setupClusterRegistryFromConfig } from './Cluster/setupClusterRegistry.js';
 export { getClusterSharedStore } from './Cluster/getClusterSharedStore.js';
-export { ClusterJobCoordinator, CLUSTER_JOB_DEFAULT_MIN_HOLD_MS, CLUSTER_JOB_DEFAULT_TTL_MS } from './Cluster/ClusterJobCoordinator.js';
+export { ClusterJobCoordinator, CLUSTER_JOBS_NAMESPACE, CLUSTER_JOB_DEFAULT_MIN_HOLD_MS, CLUSTER_JOB_DEFAULT_TTL_MS } from './Cluster/ClusterJobCoordinator.js';
 export { Message as RawMessage } from './Server/RawServer/Base/Message.js';
 export { Server as RawServer } from './Server/RawServer/Server.js';
 export { Client as RawClient } from './Server/RawServer/Client/Client.js';

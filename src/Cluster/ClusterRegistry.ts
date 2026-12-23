@@ -19,6 +19,12 @@ export type ClusterRegistryOptions = {
      * `IPCSharedStore` it triggers a setTimeout-based cleanup.
      */
     ttlMs?: number;
+    /**
+     * Worker id used for this registry's entries. Default
+     * `BackendCluster.getWorkerId()` (`<hostname>:<pid>`). Override only to
+     * simulate several workers in one process (tests).
+     */
+    workerId?: string;
 };
 
 const DEFAULT_HEARTBEAT_MS = 10_000;
@@ -112,6 +118,7 @@ export class ClusterRegistry {
     private readonly _store: SharedStore;
     private readonly _heartbeatMs: number;
     private readonly _ttlMs: number;
+    private readonly _workerId: string | null;
     private readonly _items: ClusterPublishable[] = [];
     private _timer: NodeJS.Timeout | null = null;
     private _running = false;
@@ -125,6 +132,15 @@ export class ClusterRegistry {
         this._store = store;
         this._heartbeatMs = options?.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
         this._ttlMs = options?.ttlMs ?? DEFAULT_TTL_MS;
+        this._workerId = options?.workerId ?? null;
+    }
+
+    /**
+     * Worker id of this registry's entries.
+     * @return {string}
+     */
+    public getWorkerId(): string {
+        return this._workerId ?? BackendCluster.getWorkerId();
     }
 
     /**
@@ -160,7 +176,7 @@ export class ClusterRegistry {
             this._items.splice(index, 1);
         }
 
-        const key = ClusterRegistry.buildKey(item.getNamespace(), BackendCluster.getWorkerId());
+        const key = ClusterRegistry.buildKey(item.getNamespace(), this.getWorkerId());
 
         try {
             await this._store.delete(key);
@@ -203,7 +219,7 @@ export class ClusterRegistry {
             this._timer = null;
         }
 
-        const workerId = BackendCluster.getWorkerId();
+        const workerId = this.getWorkerId();
 
         await Promise.all(this._items.map(async(item) => {
             const key = ClusterRegistry.buildKey(item.getNamespace(), workerId);
@@ -247,7 +263,7 @@ export class ClusterRegistry {
      * @template T
      */
     public async queryOwn<T = unknown>(namespace: string): Promise<T | null> {
-        const key = ClusterRegistry.buildKey(namespace, BackendCluster.getWorkerId());
+        const key = ClusterRegistry.buildKey(namespace, this.getWorkerId());
         const value = await this._store.get<T>(key);
 
         return value ?? null;
@@ -259,7 +275,7 @@ export class ClusterRegistry {
      * @private
      */
     private async _tick(): Promise<void> {
-        const workerId = BackendCluster.getWorkerId();
+        const workerId = this.getWorkerId();
 
         await Promise.all(this._items.map(async(item) => {
             try {

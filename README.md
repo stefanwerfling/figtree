@@ -581,6 +581,8 @@ export class ReportJob extends ServiceJobAbstract {
 - **IPC** store → exclusive per host. **Redis** store → exclusive across all hosts. The coordinator logs the scope at startup.
 - The local clock is compared with Redis `TIME` at startup and every 10 min; a drift > 2 s is logged as a warning (sync the hosts via NTP or raise the min-hold time).
 - If the store is unreachable, the tick is **skipped** — a missed run is preferred over a double run.
+- **Status**: `GET /v1/service/jobs/cluster` (`ServiceRoute`) lists every job with the workers that have it (counters per worker), the shared state (`runningOn`, `lastRunBy`, `lastResult`, `lastError`, duration), whether it is locked, and `stale` if the holder died mid-run.
+- **Invoke**: `POST /v1/service/invoke` runs a job **once cluster-wide** on whichever worker has it — also when the request lands on an http worker that does not have the job. Answers `started on <worker>`, or an error if it is already running (`already running on <worker>`) or no worker has it.
 - Without a cluster everything runs as before.
 
 ### Sessions & rate limits in a cluster

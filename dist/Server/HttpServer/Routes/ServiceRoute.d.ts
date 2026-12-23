@@ -31,6 +31,76 @@ export declare const SchemaServiceClusterStatusResponse: import("vts").ObjectSch
     }>>>;
 }>;
 export type ServiceClusterStatusResponse = ExtractSchemaResultType<typeof SchemaServiceClusterStatusResponse>;
+export declare const SchemaClusterJobWorkerInfo: import("vts").ObjectSchema<{
+    cron: import("vts").StringSchema<import("vts").StringSchemaOptions>;
+    exclusive: import("vts").BooleanSchema;
+    nextRun: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+    runCount: import("vts").NumberSchema;
+    skipCount: import("vts").NumberSchema;
+    failCount: import("vts").NumberSchema;
+    running: import("vts").BooleanSchema;
+}>;
+export declare const SchemaClusterJobState: import("vts").ObjectSchema<{
+    runningOn: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+    runningSince: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+    lastRunBy: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+    lastRunAt: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+    lastResult: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+    lastError: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+    lastDurationMs: import("vts").OrSchema<import("vts").NullSchema | import("vts").NumberSchema>;
+}>;
+export declare const SchemaClusterJobInfo: import("vts").ObjectSchema<{
+    name: import("vts").StringSchema<import("vts").StringSchemaOptions>;
+    workers: import("vts").Object2Schema<import("vts").StringSchema<import("vts").StringSchemaOptions>, import("vts").ObjectSchema<{
+        cron: import("vts").StringSchema<import("vts").StringSchemaOptions>;
+        exclusive: import("vts").BooleanSchema;
+        nextRun: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+        runCount: import("vts").NumberSchema;
+        skipCount: import("vts").NumberSchema;
+        failCount: import("vts").NumberSchema;
+        running: import("vts").BooleanSchema;
+    }>>;
+    state: import("vts").OrSchema<import("vts").NullSchema | import("vts").ObjectSchema<{
+        runningOn: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+        runningSince: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+        lastRunBy: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+        lastRunAt: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+        lastResult: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+        lastError: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+        lastDurationMs: import("vts").OrSchema<import("vts").NullSchema | import("vts").NumberSchema>;
+    }>>;
+    locked: import("vts").BooleanSchema;
+    stale: import("vts").BooleanSchema;
+}>;
+export declare const SchemaServiceClusterJobsResponse: import("vts").ObjectSchema<{
+    statusCode: import("vts").OrSchema<Schema<unknown, import("vts").SchemaOptions>>;
+    msg: import("vts").OptionalSchema<import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+    scope: import("vts").StringSchema<import("vts").StringSchemaOptions>;
+    jobs: import("vts").ArraySchema<import("vts").ObjectSchema<{
+        name: import("vts").StringSchema<import("vts").StringSchemaOptions>;
+        workers: import("vts").Object2Schema<import("vts").StringSchema<import("vts").StringSchemaOptions>, import("vts").ObjectSchema<{
+            cron: import("vts").StringSchema<import("vts").StringSchemaOptions>;
+            exclusive: import("vts").BooleanSchema;
+            nextRun: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+            runCount: import("vts").NumberSchema;
+            skipCount: import("vts").NumberSchema;
+            failCount: import("vts").NumberSchema;
+            running: import("vts").BooleanSchema;
+        }>>;
+        state: import("vts").OrSchema<import("vts").NullSchema | import("vts").ObjectSchema<{
+            runningOn: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+            runningSince: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+            lastRunBy: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+            lastRunAt: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+            lastResult: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+            lastError: import("vts").OrSchema<import("vts").NullSchema | import("vts").StringSchema<import("vts").StringSchemaOptions>>;
+            lastDurationMs: import("vts").OrSchema<import("vts").NullSchema | import("vts").NumberSchema>;
+        }>>;
+        locked: import("vts").BooleanSchema;
+        stale: import("vts").BooleanSchema;
+    }>>;
+}>;
+export type ServiceClusterJobsResponse = ExtractSchemaResultType<typeof SchemaServiceClusterJobsResponse>;
 export type ServiceRouteACLRights = {
     status: ACLRight;
     start: ACLRight;
@@ -47,4 +117,5 @@ export declare class ServiceRoute extends DefaultRoute {
     protected _accessRights?: ServiceRouteACLRights;
     constructor(backendInstanceName: string, onlyUserAccess?: boolean | DefaultRouteCheckUserLogin, accessRights?: ServiceRouteACLRights);
     getExpressRouter(): Router;
+    private static _localJobs;
 }

@@ -1,7 +1,13 @@
+import { randomUUID } from 'crypto';
 import { BackendCluster } from '../Application/BackendCluster.js';
 import { Logger } from '../Logger/Logger.js';
 import { IPCSharedStore } from '../SharedStore/IPCSharedStore.js';
 import { RedisSharedStore } from '../SharedStore/RedisSharedStore.js';
+import { ClusterRegistry } from './ClusterRegistry.js';
+export const CLUSTER_JOBS_NAMESPACE = 'cron-jobs';
+const INVOKE_CHANNEL = 'cron:invoke';
+const INVOKE_ACK_CHANNEL = 'cron:invoke:ack';
+const DEFAULT_INVOKE_TIMEOUT_MS = 3_000;
 export const CLUSTER_JOB_DEFAULT_TTL_MS = 60_000;
 export const CLUSTER_JOB_DEFAULT_MIN_HOLD_MS = 5_000;
 const DEFAULT_SKEW_WARN_MS = 2_000;
@@ -25,6 +31,18 @@ export class ClusterJobCoordinator {
     static reset() {
         ClusterJobCoordinator._instance = null;
     }
+    static describeJob(job) {
+        const next = job.getNextRun();
+        return {
+            cron: job.getCron(),
+            exclusive: job.isClusterExclusive(),
+            nextRun: next ? next.toISOString() : null,
+            runCount: job.getRunCount(),
+            skipCount: job.getSkipCount(),
+            failCount: job.getFailCount(),
+            running: job.isProcessScheduler()
+        };
+    }
     static lockKey(name) {
         return `${KEY_PREFIX}:lock:${name}`;
     }
@@ -36,6 +54,18 @@ export class ClusterJobCoordinator {
     _skewWarnMs;
     _skewCheckIntervalMs;
     _releaseTimers = new Set();
+    _invokeTimeoutMs;
+    _explicitRegistry;
+    _jobsProvider = () => [];
+    _pendingInvokes = new Map();
+    _onInvokeRequestBound = (msg) => {
+        this._onInvokeRequest(msg).catch((err) => {
+            Logger.getLogger().warn('ClusterJobCoordinator: handling an invoke request failed', err);
+        });
+    };
+    _onInvokeAckBound = (msg) => {
+        this._pendingInvokes.get(msg.requestId)?.(msg);
+    };
     _skewTimer = null;
     _lastSkewMs = null;
     _started = false;
@@ -44,6 +74,21 @@ export class ClusterJobCoordinator {
         this._workerId = options?.workerId ?? BackendCluster.getWorkerId();
         this._skewWarnMs = options?.skewWarnMs ?? DEFAULT_SKEW_WARN_MS;
         this._skewCheckIntervalMs = options?.skewCheckIntervalMs ?? DEFAULT_SKEW_CHECK_INTERVAL_MS;
+        this._explicitRegistry = options?.registry ?? null;
+        this._invokeTimeoutMs = options?.invokeTimeoutMs ?? DEFAULT_INVOKE_TIMEOUT_MS;
+    }
+    setJobsProvider(provider) {
+        this._jobsProvider = provider;
+    }
+    getNamespace() {
+        return CLUSTER_JOBS_NAMESPACE;
+    }
+    serialize() {
+        const jobs = {};
+        for (const job of this._jobsProvider()) {
+            jobs[job.getServiceName()] = ClusterJobCoordinator.describeJob(job);
+        }
+        return { jobs: jobs };
     }
     getStore() {
         return this._store;
@@ -78,6 +123,8 @@ export class ClusterJobCoordinator {
             default:
                 Logger.getLogger().info('ClusterJobCoordinator: cron exclusivity via custom SharedStore.');
         }
+        await this._store.subscribe(INVOKE_CHANNEL, this._onInvokeRequestBound);
+        await this._store.subscribe(INVOKE_ACK_CHANNEL, this._onInvokeAckBound);
         await this.checkClockSkew();
         if (this._skewCheckIntervalMs > 0) {
             this._skewTimer = setInterval(() => {
@@ -87,6 +134,10 @@ export class ClusterJobCoordinator {
         }
     }
     async stop() {
+        if (this._started) {
+            await this._store.unsubscribe(INVOKE_CHANNEL, this._onInvokeRequestBound).catch(() => undefined);
+            await this._store.unsubscribe(INVOKE_ACK_CHANNEL, this._onInvokeAckBound).catch(() => undefined);
+        }
         this._started = false;
         if (this._skewTimer) {
             clearInterval(this._skewTimer);
@@ -135,6 +186,12 @@ export class ClusterJobCoordinator {
             return { outcome: 'skipped', reason: 'locked' };
         }
         const startedAt = Date.now();
+        try {
+            options?.onStart?.();
+        }
+        catch (err) {
+            Logger.getLogger().warn(`ClusterJobCoordinator: onStart of job '${name}' threw`, err);
+        }
         const renewTimer = this._startRenew(name, lease, ttlMs);
         await this._writeState(name, {
             runningOn: this._workerId,
@@ -168,6 +225,124 @@ export class ClusterJobCoordinator {
     }
     async isLocked(name) {
         return this._store.has(ClusterJobCoordinator.lockKey(name));
+    }
+    async invoke(name, timeoutMs = this._invokeTimeoutMs) {
+        const requestId = randomUUID();
+        const expected = await this._workersWithJob(name);
+        const acks = new Map();
+        const decided = new Promise((resolve) => {
+            const timer = setTimeout(() => resolve('final'), timeoutMs);
+            this._pendingInvokes.set(requestId, (ack) => {
+                acks.set(ack.workerId, ack.result);
+                if (ack.result === 'started') {
+                    clearTimeout(timer);
+                    resolve('started');
+                    return;
+                }
+                if (expected.size > 0 && [...expected].every((w) => acks.has(w))) {
+                    clearTimeout(timer);
+                    resolve('final');
+                }
+            });
+        });
+        try {
+            await this._store.publish(INVOKE_CHANNEL, {
+                requestId: requestId,
+                name: name,
+                from: this._workerId
+            });
+            await decided;
+        }
+        finally {
+            this._pendingInvokes.delete(requestId);
+        }
+        for (const [workerId, result] of acks) {
+            if (result === 'started') {
+                return { status: 'started', workerId: workerId };
+            }
+        }
+        if ([...acks.values()].includes('busy')) {
+            const state = await this.getState(name).catch(() => null);
+            return { status: 'busy', runningOn: state?.runningOn ?? null };
+        }
+        return { status: 'not-found' };
+    }
+    async getClusterJobs() {
+        const registry = this._getRegistry();
+        const published = registry
+            ? await registry.queryAll(CLUSTER_JOBS_NAMESPACE)
+            : { [this._workerId]: this.serialize() };
+        published[this._workerId] = this.serialize();
+        const byName = new Map();
+        for (const [workerId, entry] of Object.entries(published)) {
+            for (const [name, info] of Object.entries(entry?.jobs ?? {})) {
+                const workers = byName.get(name) ?? {};
+                workers[workerId] = info;
+                byName.set(name, workers);
+            }
+        }
+        const names = [...byName.keys()].sort();
+        return Promise.all(names.map(async (name) => {
+            const [state, locked] = await Promise.all([this.getState(name), this.isLocked(name)]);
+            return {
+                name: name,
+                workers: byName.get(name) ?? {},
+                state: state,
+                locked: locked,
+                stale: state?.runningOn !== null && state?.runningOn !== undefined && !locked
+            };
+        }));
+    }
+    async _onInvokeRequest(msg) {
+        const job = this._jobsProvider().find((j) => j.getServiceName() === msg.name);
+        if (!job) {
+            return;
+        }
+        const ack = (result) => {
+            this._store.publish(INVOKE_ACK_CHANNEL, {
+                requestId: msg.requestId,
+                workerId: this._workerId,
+                result: result
+            }).catch((err) => {
+                Logger.getLogger().warn('ClusterJobCoordinator: publishing an invoke ack failed', err);
+            });
+        };
+        let started = false;
+        const outcome = await job.runManually(() => {
+            started = true;
+            ack('started');
+            Logger.getLogger().info(`Job ${msg.name} invoked cluster-wide (requested by ${msg.from})`);
+        });
+        if (started) {
+            return;
+        }
+        ack(outcome === null ? 'stopped' : 'busy');
+    }
+    async _workersWithJob(name) {
+        const registry = this._getRegistry();
+        const workers = new Set();
+        if (this._jobsProvider().some((j) => j.getServiceName() === name)) {
+            workers.add(this._workerId);
+        }
+        if (registry) {
+            try {
+                const all = await registry.queryAll(CLUSTER_JOBS_NAMESPACE);
+                for (const [workerId, entry] of Object.entries(all)) {
+                    if (entry?.jobs?.[name]) {
+                        workers.add(workerId);
+                    }
+                }
+            }
+            catch {
+            }
+        }
+        return workers;
+    }
+    _getRegistry() {
+        if (this._explicitRegistry) {
+            return this._explicitRegistry;
+        }
+        return ClusterRegistry.hasInstance() ? ClusterRegistry.getInstance() : null;
     }
     _startRenew(name, lease, ttlMs) {
         const timer = setInterval(() => {

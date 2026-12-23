@@ -1,4 +1,6 @@
 import { ServiceImportance, ServiceStatus } from 'figtree-schemas';
+import { BackendCluster } from '../Application/BackendCluster.js';
+import { ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
 import { Logger } from '../Logger/Logger.js';
 import { DateHelper } from '../Utils/DateHelper.js';
 import { ServiceJobAbstract } from './ServiceJobAbstract.js';
@@ -32,6 +34,9 @@ export class ServiceManager {
     }
     getByName(name) {
         return this._services.find(s => s.getServiceName() === name) || null;
+    }
+    getJobs() {
+        return this._services.filter((s) => s instanceof ServiceJobAbstract);
     }
     getInfoList() {
         return this._services.map(service => {
@@ -287,15 +292,30 @@ export class ServiceManager {
     }
     async invokeService(name) {
         const service = this.getByName(name);
+        const coordinator = ClusterJobCoordinator.hasInstance() ? ClusterJobCoordinator.getInstance() : null;
+        const clusterWide = coordinator !== null && (service === null ||
+            (service instanceof ServiceJobAbstract && service.isClusterExclusive()));
+        if (clusterWide) {
+            const result = await coordinator.invoke(name);
+            switch (result.status) {
+                case 'started':
+                    return { ranOn: result.workerId };
+                case 'busy':
+                    throw new Error(`Service ${name} is already running${result.runningOn ? ` on ${result.runningOn}` : ''}`);
+                default:
+                    throw new Error(`Service not found: ${name}`);
+            }
+        }
         if (!service) {
             throw new Error(`Service not found: ${name}`);
         }
         if (service.isProcess()) {
             service.getLogger().warn(`Service ${name} is already running`);
-            return;
+            return { ranOn: null };
         }
         await service.invoke();
         service.getLogger().info(`Service ${name} invoked manually`);
+        return { ranOn: BackendCluster.getWorkerId() };
     }
     enableServiceLog(name, maxLines) {
         const service = this.getByName(name);

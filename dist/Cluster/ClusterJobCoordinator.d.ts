@@ -1,23 +1,43 @@
 import { SharedStore } from '../SharedStore/SharedStore.js';
-import { ClusterJobBodyResult, ClusterJobRunOutcome, ClusterJobState } from './ClusterJob.js';
+import { ClusterJob, ClusterJobBodyResult, ClusterJobInfo, ClusterJobInvokeResult, ClusterJobRunOutcome, ClusterJobState, ClusterJobWorkerInfo } from './ClusterJob.js';
 import { ClusterLease } from './ClusterLease.js';
+import { ClusterPublishable } from './ClusterPublishable.js';
+import { ClusterRegistry } from './ClusterRegistry.js';
 export type ClusterJobCoordinatorOptions = {
     workerId?: string;
     skewWarnMs?: number;
     skewCheckIntervalMs?: number;
+    registry?: ClusterRegistry;
+    invokeTimeoutMs?: number;
 };
 export type ClusterJobRunOptions = {
     ttlMs?: number;
     minHoldMs?: number;
+    onStart?: () => void;
+};
+export declare const CLUSTER_JOBS_NAMESPACE = "cron-jobs";
+export type ClusterJobsPublished = {
+    jobs: Record<string, ClusterJobWorkerInfo>;
+};
+type InvokeRequest = {
+    requestId: string;
+    name: string;
+    from: string;
+};
+type InvokeAck = {
+    requestId: string;
+    workerId: string;
+    result: 'started' | 'busy' | 'stopped';
 };
 export declare const CLUSTER_JOB_DEFAULT_TTL_MS = 60000;
 export declare const CLUSTER_JOB_DEFAULT_MIN_HOLD_MS = 5000;
-export declare class ClusterJobCoordinator {
+export declare class ClusterJobCoordinator implements ClusterPublishable {
     private static _instance;
     static initialize(store: SharedStore, options?: ClusterJobCoordinatorOptions): ClusterJobCoordinator;
     static getInstance(): ClusterJobCoordinator;
     static hasInstance(): boolean;
     static reset(): void;
+    static describeJob(job: ClusterJob): ClusterJobWorkerInfo;
     static lockKey(name: string): string;
     static stateKey(name: string): string;
     protected readonly _store: SharedStore;
@@ -25,10 +45,19 @@ export declare class ClusterJobCoordinator {
     protected readonly _skewWarnMs: number;
     protected readonly _skewCheckIntervalMs: number;
     protected readonly _releaseTimers: Set<NodeJS.Timeout>;
+    protected readonly _invokeTimeoutMs: number;
+    protected readonly _explicitRegistry: ClusterRegistry | null;
+    protected _jobsProvider: () => ClusterJob[];
+    protected readonly _pendingInvokes: Map<string, (ack: InvokeAck) => void>;
+    protected readonly _onInvokeRequestBound: (msg: InvokeRequest) => void;
+    protected readonly _onInvokeAckBound: (msg: InvokeAck) => void;
     protected _skewTimer: NodeJS.Timeout | null;
     protected _lastSkewMs: number | null;
     protected _started: boolean;
     constructor(store: SharedStore, options?: ClusterJobCoordinatorOptions);
+    setJobsProvider(provider: () => ClusterJob[]): void;
+    getNamespace(): string;
+    serialize(): ClusterJobsPublished;
     getStore(): SharedStore;
     getWorkerId(): string;
     getScope(): 'cluster' | 'host' | 'custom';
@@ -39,7 +68,13 @@ export declare class ClusterJobCoordinator {
     runExclusive(name: string, body: () => Promise<ClusterJobBodyResult>, options?: ClusterJobRunOptions): Promise<ClusterJobRunOutcome>;
     getState(name: string): Promise<ClusterJobState | null>;
     isLocked(name: string): Promise<boolean>;
+    invoke(name: string, timeoutMs?: number): Promise<ClusterJobInvokeResult>;
+    getClusterJobs(): Promise<ClusterJobInfo[]>;
+    protected _onInvokeRequest(msg: InvokeRequest): Promise<void>;
+    protected _workersWithJob(name: string): Promise<Set<string>>;
+    protected _getRegistry(): ClusterRegistry | null;
     protected _startRenew(name: string, lease: ClusterLease, ttlMs: number): NodeJS.Timeout;
     protected _releaseAfterMinHold(name: string, lease: ClusterLease, delayMs: number): void;
     protected _writeState(name: string, patch: Partial<ClusterJobState>): Promise<void>;
 }
+export {};

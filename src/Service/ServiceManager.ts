@@ -1,4 +1,6 @@
 import {ServiceImportance, ServiceInfoEntry, ServiceInfoScheduler, ServiceStatus} from 'figtree-schemas';
+import {BackendCluster} from '../Application/BackendCluster.js';
+import {ClusterJobCoordinator} from '../Cluster/ClusterJobCoordinator.js';
 import {ClusterPublishable} from '../Cluster/ClusterPublishable.js';
 import {Logger} from '../Logger/Logger.js';
 import {DateHelper} from '../Utils/DateHelper.js';
@@ -9,6 +11,14 @@ import {ServiceJobAbstract} from './ServiceJobAbstract.js';
  * Cluster registry namespace under which the ServiceManager publishes its info list.
  */
 export const SERVICE_MANAGER_NAMESPACE = 'service-manager';
+
+/**
+ * Result of `ServiceManager.invokeService()`.
+ */
+export type ServiceInvokeResult = {
+    /** Worker that started the run; null when it was not started (already running locally). */
+    ranOn: string | null;
+};
 
 /**
  * Default ceiling on the synchronous "wait for deferred dependencies"
@@ -166,6 +176,14 @@ export class ServiceManager implements ClusterPublishable {
      */
     public getByName(name: string): ServiceAbstract|null {
         return this._services.find(s => s.getServiceName() === name) || null;
+    }
+
+    /**
+     * Return all registered scheduled jobs.
+     * @return {ServiceJobAbstract[]}
+     */
+    public getJobs(): ServiceJobAbstract[] {
+        return this._services.filter((s): s is ServiceJobAbstract => s instanceof ServiceJobAbstract);
     }
 
     /**
@@ -611,11 +629,42 @@ export class ServiceManager implements ClusterPublishable {
     // -----------------------------------------------------------------------------------------------------------------
 
     /**
-     * invoke a service by name
+     * Invoke a service by name.
+     *
+     * With a `ClusterJobCoordinator`, a cluster-exclusive job — or a job that
+     * is not registered on this worker at all (e.g. the HTTP request landed on
+     * an http worker, the job lives on the cron worker) — is invoked
+     * cluster-wide: it runs once, on whichever worker has it. Throws when the
+     * job is already running or no worker has it.
+     *
      * @param {string} name
+     * @return {ServiceInvokeResult}
      */
-    public async invokeService(name: string): Promise<void> {
+    public async invokeService(name: string): Promise<ServiceInvokeResult> {
         const service = this.getByName(name);
+        const coordinator = ClusterJobCoordinator.hasInstance() ? ClusterJobCoordinator.getInstance() : null;
+
+        const clusterWide = coordinator !== null && (
+            service === null ||
+            (service instanceof ServiceJobAbstract && service.isClusterExclusive())
+        );
+
+        if (clusterWide) {
+            const result = await coordinator.invoke(name);
+
+            switch (result.status) {
+                case 'started':
+                    return {ranOn: result.workerId};
+
+                case 'busy':
+                    throw new Error(
+                        `Service ${name} is already running${result.runningOn ? ` on ${result.runningOn}` : ''}`
+                    );
+
+                default:
+                    throw new Error(`Service not found: ${name}`);
+            }
+        }
 
         if (!service) {
             throw new Error(`Service not found: ${name}`);
@@ -623,11 +672,13 @@ export class ServiceManager implements ClusterPublishable {
 
         if (service.isProcess()) {
             service.getLogger().warn(`Service ${name} is already running`);
-            return;
+            return {ranOn: null};
         }
 
         await service.invoke();
         service.getLogger().info(`Service ${name} invoked manually`);
+
+        return {ranOn: BackendCluster.getWorkerId()};
     }
 
     /**

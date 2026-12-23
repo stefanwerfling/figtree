@@ -85,13 +85,18 @@ export {getClusterSharedStore} from './Cluster/getClusterSharedStore.js';
 export {
     ClusterJob,
     ClusterJobBodyResult,
+    ClusterJobInfo,
+    ClusterJobInvokeResult,
     ClusterJobRunOutcome,
-    ClusterJobState
+    ClusterJobState,
+    ClusterJobWorkerInfo
 } from './Cluster/ClusterJob.js';
 export {
     ClusterJobCoordinator,
     ClusterJobCoordinatorOptions,
     ClusterJobRunOptions,
+    ClusterJobsPublished,
+    CLUSTER_JOBS_NAMESPACE,
     CLUSTER_JOB_DEFAULT_MIN_HOLD_MS,
     CLUSTER_JOB_DEFAULT_TTL_MS
 } from './Cluster/ClusterJobCoordinator.js';
@@ -146,7 +151,7 @@ export {ProcessAwait} from './Process/ProcessAwait.js';
 export {ServiceError} from './Service/ServiceError.js';
 export {ServiceAbstract} from './Service/ServiceAbstract.js';
 export {ServiceJobAbstract} from './Service/ServiceJobAbstract.js';
-export {ServiceManager} from './Service/ServiceManager.js';
+export {ServiceManager, ServiceInvokeResult} from './Service/ServiceManager.js';
 export {ServiceProviderType} from './Service/ServiceProviderType.js';
 export {IServiceProvider, ServiceProviderService} from './Service/IServiceProvider.js';
 export {ServiceProviders} from './Service/ServiceProviders.js';

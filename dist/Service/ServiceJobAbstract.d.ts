@@ -1,6 +1,6 @@
 import { ServiceStatus, ServiceType } from 'figtree-schemas';
 import { Job } from 'node-schedule';
-import { ClusterJob, ClusterJobBodyResult } from '../Cluster/ClusterJob.js';
+import { ClusterJob, ClusterJobBodyResult, ClusterJobRunOutcome } from '../Cluster/ClusterJob.js';
 import { ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
 import { ServiceAbstract } from './ServiceAbstract.js';
 export declare abstract class ServiceJobAbstract extends ServiceAbstract implements ClusterJob {
@@ -23,7 +23,8 @@ export declare abstract class ServiceJobAbstract extends ServiceAbstract impleme
     getStatusScheduler(): ServiceStatus;
     protected abstract _execute(): Promise<void>;
     start(): Promise<void>;
-    protected _runTick(fireDate?: Date): Promise<void>;
+    protected _runTick(fireDate?: Date, onStart?: () => void): Promise<ClusterJobRunOutcome>;
+    runManually(onStart?: () => void): Promise<ClusterJobRunOutcome | null>;
     protected _getClusterCoordinator(): ClusterJobCoordinator | null;
     protected _effectiveMinHoldMs(fireDate?: Date): number;
     protected _executeTracked(): Promise<ClusterJobBodyResult>;
