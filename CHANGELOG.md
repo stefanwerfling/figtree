@@ -80,6 +80,7 @@ All notable changes to this project are documented in this file.
 - **Fix:** `QdrantDbCollection.search()` uses the Query API — `@qdrant/js-client-rest` 1.21 (inside the declared `^1.18.0` range) removed `search()`, so the call failed with "is not a function" on a fresh install.
 - **Fix:** `FileHelper.create()` with a stream: compiles against current `@types/node` 22 and rejects a non-readable stream with a clear `TypeError`.
 - Dev: `chromadb` pinned to `~3.3.3` for the build — the typings of chromadb ≥ 3.4 import `@hey-api/client-fetch`, which chromadb only lists as a devDependency.
+- Dev: `vitest` 3 → 5 (closes the two critical `tinypool` advisories and the `@vitest/mocker` ones; dev-only, no API change for consumers). `npm audit`: 10 → 7 findings, 0 critical.
 
 ## [1.1.0] - 2026-06-10
 
