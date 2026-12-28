@@ -1,4 +1,4 @@
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { SharedStoreRateLimitStore } from '../SharedStoreRateLimitStore.js';
 let autoNameCounter = 0;
 export const createBruteForceProtection = (options) => {

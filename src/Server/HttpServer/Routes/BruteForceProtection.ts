@@ -1,4 +1,4 @@
-import rateLimit, {Store} from 'express-rate-limit';
+import {rateLimit, Store} from 'express-rate-limit';
 import {RequestHandler} from 'express';
 import {SharedStoreRateLimitStore} from '../SharedStoreRateLimitStore.js';
 

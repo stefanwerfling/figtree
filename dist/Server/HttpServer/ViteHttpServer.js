@@ -23,7 +23,7 @@ export class ViteHttpServer extends HttpServer {
             root: this._vitePublicDir,
             server: {
                 middlewareMode: true,
-                hmr: {
+                ws: {
                     server: this._server
                 }
             },

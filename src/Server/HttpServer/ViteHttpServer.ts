@@ -65,7 +65,8 @@ export class ViteHttpServer extends HttpServer {
             root: this._vitePublicDir,
             server: {
                 middlewareMode: true,
-                hmr: {
+                // HMR WebSocket on the app's own HTTP server (`hmr.server` is deprecated since Vite 8)
+                ws: {
                     server: this._server
                 }
             },

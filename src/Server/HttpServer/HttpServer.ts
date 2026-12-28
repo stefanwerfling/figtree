@@ -1,4 +1,4 @@
-import rateLimit, {RateLimitRequestHandler, Store} from 'express-rate-limit';
+import {rateLimit, RateLimitRequestHandler, Store} from 'express-rate-limit';
 import helmet from 'helmet';
 import {Request, Response} from 'express';
 import fs from 'node:fs/promises';
