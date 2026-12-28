@@ -18,7 +18,8 @@ export declare class Config<T extends ConfigOptions = ConfigOptions> {
     getAppTitle(): string;
     set(aConfig: T | null): void;
     get(): T | null;
-    protected _loadEnvFile(envfile?: string): Promise<void>;
+    protected _loadEnvFile(envfile?: string): Promise<boolean>;
+    protected _loadEnvFiles(configFile: string | null): Promise<string[]>;
     load(configFile?: string | null, useEnv?: boolean): Promise<T | null>;
     protected _extractPluginConfig(fileConfig: unknown): boolean;
     getPluginConfig<C = unknown>(key: string): C | undefined;

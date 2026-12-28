@@ -1,5 +1,5 @@
+import { randomBytes } from 'node:crypto';
 import { SchemaConfigHttpServer, ServiceImportance, ServiceStatus } from 'figtree-schemas';
-import { v4 as uuid } from 'uuid';
 import { Config } from '../../Config/Config.js';
 import { Logger } from '../../Logger/Logger.js';
 import { HttpServer } from '../../Server/HttpServer/HttpServer.js';
@@ -42,7 +42,7 @@ export class HttpService extends ServiceAbstract {
             let aport = 3000;
             let public_dir = '';
             let ssl_path = '';
-            let session_secret = uuid();
+            let session_secret = randomBytes(32).toString('hex');
             let session_cookie_path = '/';
             let session_cookie_max_age = 6000000;
             let session_cookie_name;

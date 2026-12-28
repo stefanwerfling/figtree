@@ -41,18 +41,29 @@ export class Config {
         return this._config;
     }
     async _loadEnvFile(envfile = '.env') {
-        try {
-            if (await FileHelper.fileExist(envfile)) {
-                dotenv.config({ path: envfile });
-                console.log('Config::_loadEnv: .env loaded into process.env');
-            }
-            else {
-                console.log('Config::_loadEnv: .env file not found, skipping');
+        if (!await FileHelper.fileExist(envfile)) {
+            return false;
+        }
+        const result = dotenv.config({ path: envfile, quiet: true });
+        if (result.error) {
+            console.error(`Config::_loadEnvFile: ${envfile} could not be read:`, result.error);
+            return false;
+        }
+        console.log(`Config::_loadEnvFile: ${envfile} loaded into process.env`);
+        return true;
+    }
+    async _loadEnvFiles(configFile) {
+        const candidates = [
+            ...configFile ? [path.resolve(path.dirname(configFile), '.env')] : [],
+            path.resolve('.env')
+        ];
+        const loaded = [];
+        for (const file of new Set(candidates)) {
+            if (await this._loadEnvFile(file)) {
+                loaded.push(file);
             }
         }
-        catch (_err) {
-            console.log('Config::_loadEnv: dotenv not installed, skipping .env');
-        }
+        return loaded;
     }
     async load(configFile = null, useEnv = false) {
         let config = null;
@@ -84,6 +95,7 @@ export class Config {
             }
         }
         if (useEnv) {
+            await this._loadEnvFiles(configFile);
             config = this._loadEnv(config);
         }
         config = this._setDefaults(config);

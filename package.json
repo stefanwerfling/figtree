@@ -15,7 +15,6 @@
     "@types/node-schedule": "^2.1.0",
     "@types/supertest": "^7.2.0",
     "@types/swagger-ui-express": "^4.1.8",
-    "@types/uuid": "^10.0.0",
     "@types/ws": "^8.18.1",
     "@typescript-eslint/eslint-plugin": "^8.21.0",
     "@typescript-eslint/parser": "^8.21.0",
@@ -74,7 +73,6 @@
     "redis": "^4.7.0",
     "swagger-ui-express": "^5.0.1",
     "typeorm": "0.3.31",
-    "uuid": "^11.1.1",
     "vite": "^7.0.0",
     "vts": "git+https://github.com/OpenSourcePKG/vts.git#9b4ed6ac16df11e6154149fdc0095094d64beee1",
     "winston": "^3.13.0",
@@ -101,9 +99,6 @@
     "@types/swagger-ui-express": {
       "optional": true
     },
-    "@types/uuid": {
-      "optional": true
-    },
     "@types/ws": {
       "optional": true
     },
@@ -124,6 +119,6 @@
   "types": "dist/index.d.ts",
   "version": "1.1.0",
   "dependencies": {
-    "dotenv": "^17.4.1"
+    "dotenv": "^18.0.10"
   }
 }

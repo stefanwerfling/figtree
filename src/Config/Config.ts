@@ -132,27 +132,57 @@ export class Config<T extends ConfigOptions = ConfigOptions> {
     }
 
     /**
-     * Load an env file and map all to process.env
+     * Load an env file into process.env. Variables that are already set
+     * (e.g. by Docker `-e` / `env_file`) are not overwritten.
      * @param {string} envfile
+     * @return {boolean} true when the file exists and was loaded
      * @protected
      */
-    protected async _loadEnvFile(envfile = '.env'): Promise<void> {
-        try {
-            if (await FileHelper.fileExist(envfile)) {
-                dotenv.config({ path: envfile });
-                console.log('Config::_loadEnv: .env loaded into process.env');
-            } else {
-                console.log('Config::_loadEnv: .env file not found, skipping');
-            }
-        } catch (_err) {
-            console.log('Config::_loadEnv: dotenv not installed, skipping .env');
+    protected async _loadEnvFile(envfile = '.env'): Promise<boolean> {
+        if (!await FileHelper.fileExist(envfile)) {
+            return false;
         }
+
+        // quiet: dotenv >= 18 prints an "injected env" line to stderr; the log line below covers it
+        const result = dotenv.config({path: envfile, quiet: true});
+
+        if (result.error) {
+            console.error(`Config::_loadEnvFile: ${envfile} could not be read:`, result.error);
+            return false;
+        }
+
+        console.log(`Config::_loadEnvFile: ${envfile} loaded into process.env`);
+        return true;
+    }
+
+    /**
+     * Load the `.env` next to the config file and the one in the working
+     * directory (in this order; the first one wins for a variable set in both).
+     * @param {string|null} configFile
+     * @return {string[]} the loaded files
+     * @protected
+     */
+    protected async _loadEnvFiles(configFile: string | null): Promise<string[]> {
+        const candidates = [
+            ...configFile ? [path.resolve(path.dirname(configFile), '.env')] : [],
+            path.resolve('.env')
+        ];
+        const loaded: string[] = [];
+
+        for (const file of new Set(candidates)) {
+            // eslint-disable-next-line no-await-in-loop -- order decides which file wins
+            if (await this._loadEnvFile(file)) {
+                loaded.push(file);
+            }
+        }
+
+        return loaded;
     }
 
     /**
      * Load a config by config file
      * @param {string} configFile
-     * @param {boolean} useEnv
+     * @param {boolean} useEnv also load `.env` files (see {@link _loadEnvFiles}) and map process.env onto the config
      */
     public async load(
         configFile: string | null = null,
@@ -196,6 +226,7 @@ export class Config<T extends ConfigOptions = ConfigOptions> {
         // -------------------------------------------------------------------------------------------------------------
 
         if (useEnv) {
+            await this._loadEnvFiles(configFile);
             config = this._loadEnv(config);
         }
 
