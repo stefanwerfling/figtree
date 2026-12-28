@@ -89,6 +89,7 @@ All notable changes to this project are documented in this file.
 - `dotenv` 17 → 18; its new "injected env" stderr line is turned off (`quiet`), figtree logs the loaded file itself.
 - Removed the peer dependency `uuid` (and `@types/uuid`): the fallback session secret (when `httpserver.session.secret` is not configured) now uses `crypto.randomBytes(32)` — 256 random bits instead of a 122-bit UUID v4. Still random per process, as before.
 - Dev: `@typescript-eslint` 8.77 → 8.79 (in range).
+- **Breaking (peer):** `redis` 4 → 5 (`^5.12.5`). `RedisClient` keeps its API; inside it `scanIterator` now handles key batches, `TIME` is read from the `[seconds, microseconds]` reply, and `disconnect()` calls `destroy()` (the v5 name of v4's `disconnect`). Code that uses `RedisClient.getClient()` directly must follow the [v4 → v5 guide](https://github.com/redis/node-redis/blob/master/docs/v4-to-v5.md). redis 6 needs typeorm 1.x (typeorm 0.3 allows redis ≤ 5) and follows with that update.
 
 ## [1.1.0] - 2026-06-10
 

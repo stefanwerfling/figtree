@@ -70,7 +70,7 @@
     "mysql2": "^3.25.0",
     "node-schedule": "^2.1.1",
     "rbac-simple": "git+https://github.com/OpenSourcePKG/rbac-simple.git",
-    "redis": "^4.7.0",
+    "redis": "^5.12.5",
     "swagger-ui-express": "^5.0.1",
     "typeorm": "0.3.31",
     "vite": "^7.0.0",

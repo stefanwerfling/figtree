@@ -162,7 +162,8 @@ export class RedisClient {
             return;
         }
 
-        await this._client.disconnect();
+        // destroy() is the v5 name of the v4 disconnect(): closes at once, without QUIT
+        this._client.destroy();
         this._isConnect = false;
     }
 
@@ -443,9 +444,10 @@ export class RedisClient {
      * @return {number}
      */
     public async time(): Promise<number> {
-        const date = await this._client.time();
+        // node-redis >= 5: [unix seconds, microseconds] as strings
+        const [seconds, microseconds] = await this._client.time();
 
-        return date.getTime();
+        return (Number(seconds) * 1000) + Math.floor(Number(microseconds) / 1000);
     }
 
     /**
@@ -460,8 +462,9 @@ export class RedisClient {
 
         const keys: string[] = [];
 
-        for await (const key of this._client.scanIterator({ MATCH: pattern })) {
-            keys.push(key);
+        // node-redis >= 5 yields batches of keys (a batch may be empty)
+        for await (const batch of this._client.scanIterator({ MATCH: pattern })) {
+            keys.push(...batch);
         }
 
         return keys;
@@ -518,8 +521,9 @@ export class RedisClient {
 
         const keys: string[] = [];
 
-        for await (const key of this._client.scanIterator({ MATCH: `${namespace}:*` })) {
-            keys.push(key);
+        // node-redis >= 5 yields batches of keys (a batch may be empty)
+        for await (const batch of this._client.scanIterator({ MATCH: `${namespace}:*` })) {
+            keys.push(...batch);
         }
 
         if (keys.length > 0) {

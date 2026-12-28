@@ -70,7 +70,7 @@ export class RedisClient {
         if (!this._isConnect) {
             return;
         }
-        await this._client.disconnect();
+        this._client.destroy();
         this._isConnect = false;
     }
     async _registerChannel(channel, callback) {
@@ -202,16 +202,16 @@ export class RedisClient {
         });
     }
     async time() {
-        const date = await this._client.time();
-        return date.getTime();
+        const [seconds, microseconds] = await this._client.time();
+        return (Number(seconds) * 1000) + Math.floor(Number(microseconds) / 1000);
     }
     async scanKeys(pattern) {
         if (!this.isConnected()) {
             return [];
         }
         const keys = [];
-        for await (const key of this._client.scanIterator({ MATCH: pattern })) {
-            keys.push(key);
+        for await (const batch of this._client.scanIterator({ MATCH: pattern })) {
+            keys.push(...batch);
         }
         return keys;
     }
@@ -236,8 +236,8 @@ export class RedisClient {
             return;
         }
         const keys = [];
-        for await (const key of this._client.scanIterator({ MATCH: `${namespace}:*` })) {
-            keys.push(key);
+        for await (const batch of this._client.scanIterator({ MATCH: `${namespace}:*` })) {
+            keys.push(...batch);
         }
         if (keys.length > 0) {
             await this._client.unlink(keys);
