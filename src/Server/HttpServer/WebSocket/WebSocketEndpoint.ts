@@ -112,6 +112,19 @@ export abstract class WebSocketEndpoint<TBody = unknown, TSession = unknown> {
         // override in subclass
     }
 
+    /**
+     * Decide per connection whether a broadcast to this endpoint
+     * (`WebSocketServer.broadcast()`) is sent to it — e.g. for rooms or
+     * per-user messages. Runs on the worker that holds the connection, so it
+     * also works for cluster-wide broadcasts. Default: every connection.
+     * @param {WebSocketContext} _ctx
+     * @param {unknown} _message
+     * @return {boolean}
+     */
+    public acceptsBroadcast(_ctx: WebSocketContext<TSession>, _message: unknown): boolean {
+        return true;
+    }
+
     /** Called when the connection is closed (cleanly or otherwise). */
     public async onClose(
         _ctx: WebSocketContext<TSession>,

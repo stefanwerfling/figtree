@@ -21,5 +21,6 @@ export declare abstract class WebSocketEndpoint<TBody = unknown, TSession = unkn
     abstract getOptions(): WebSocketEndpointOptions<TBody, TSession>;
     onConnect(_ctx: WebSocketContext<TSession>): Promise<void>;
     onMessage(_ctx: WebSocketContext<TSession>, _body: TBody): Promise<void>;
+    acceptsBroadcast(_ctx: WebSocketContext<TSession>, _message: unknown): boolean;
     onClose(_ctx: WebSocketContext<TSession>, _code: number, _reason: string): Promise<void>;
 }

@@ -4,6 +4,7 @@ import {Request, RequestHandler, Response} from 'express';
 import {SchemaErrors} from 'vts';
 import {WebSocket, WebSocketServer as WsWebSocketServer} from 'ws';
 import {ACL} from '../../../ACL/ACL.js';
+import {ClusterEventHandler, ClusterEvents} from '../../../Cluster/ClusterEvents.js';
 import {Logger} from '../../../Logger/Logger.js';
 import {BaseHttpServer} from '../BaseHttpServer.js';
 import {WebSocketCloseCode} from './WebSocketCloseCode.js';
@@ -57,6 +58,11 @@ type ConnectionState = {
  */
 export class WebSocketServer {
 
+    /**
+     * ClusterEvents channel of cluster-wide broadcasts
+     */
+    public static readonly BROADCAST_CHANNEL = 'ws:broadcast';
+
     private readonly _httpServer: BaseHttpServer;
     private readonly _wss: WsWebSocketServer;
     private readonly _heartbeatMs: number;
@@ -70,6 +76,7 @@ export class WebSocketServer {
     private _started = false;
     private _draining = false;
     private _upgradeListener: ((req: IncomingMessage, socket: Duplex, head: Buffer) => void) | null = null;
+    private _broadcastHandler: ClusterEventHandler | null = null;
 
     /**
      * Constructor.
@@ -134,7 +141,66 @@ export class WebSocketServer {
             this._heartbeatTimer = setInterval(() => this._heartbeat(), this._heartbeatMs);
         }
 
+        this._broadcastHandler = (event: unknown): void => {
+            if (event !== null && typeof event === 'object' && 'path' in event && typeof event.path === 'string') {
+                this.broadcastLocal(event.path, (event as {message?: unknown;}).message);
+            }
+        };
+
+        ClusterEvents.on(WebSocketServer.BROADCAST_CHANNEL, this._broadcastHandler).catch((err: unknown) => {
+            Logger.getLogger().error('WebSocketServer::start: could not subscribe to cluster broadcasts', err);
+        });
+
         this._started = true;
+    }
+
+    /**
+     * Send a message to every connection of an endpoint on all workers of the
+     * cluster (without a cluster: on this process). The message is sent as
+     * JSON and must be JSON-serializable. Each connection is asked through
+     * `WebSocketEndpoint.acceptsBroadcast()` first.
+     * @param {string} path endpoint path, e.g. `/ws/v1/chat`
+     * @param {unknown} message
+     */
+    public async broadcast(path: string, message: unknown): Promise<void> {
+        await ClusterEvents.emit(WebSocketServer.BROADCAST_CHANNEL, {path: path, message: message});
+    }
+
+    /**
+     * Send a message to the open connections of an endpoint on this worker only.
+     * @param {string} path
+     * @param {unknown} message
+     * @return {number} number of connections the message was sent to
+     */
+    public broadcastLocal(path: string, message: unknown): number {
+        if (!this._endpoints.has(path)) {
+            return 0;
+        }
+
+        let payload: string | null = null;
+        let sent = 0;
+
+        for (const ws of this._activeSockets) {
+            const state = this._connections.get(ws);
+
+            if (!state || state.ctx.path !== path || ws.readyState !== WebSocket.OPEN) {
+                continue;
+            }
+
+            try {
+                if (!state.endpoint.endpoint.acceptsBroadcast(state.ctx, message)) {
+                    continue;
+                }
+
+                payload ??= JSON.stringify(message);
+                ws.send(payload);
+                sent++;
+            } catch (err) {
+                Logger.getLogger().warn(`WebSocketServer::broadcastLocal: sending on '${path}' failed`, err);
+            }
+        }
+
+        return sent;
     }
 
     /**
@@ -147,6 +213,11 @@ export class WebSocketServer {
         }
 
         this._draining = true;
+
+        if (this._broadcastHandler) {
+            ClusterEvents.off(WebSocketServer.BROADCAST_CHANNEL, this._broadcastHandler);
+            this._broadcastHandler = null;
+        }
 
         if (this._heartbeatTimer) {
             clearInterval(this._heartbeatTimer);

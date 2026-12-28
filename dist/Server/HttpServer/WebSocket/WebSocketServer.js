@@ -1,10 +1,12 @@
-import { WebSocketServer as WsWebSocketServer } from 'ws';
+import { WebSocket, WebSocketServer as WsWebSocketServer } from 'ws';
 import { ACL } from '../../../ACL/ACL.js';
+import { ClusterEvents } from '../../../Cluster/ClusterEvents.js';
 import { Logger } from '../../../Logger/Logger.js';
 import { WebSocketCloseCode } from './WebSocketCloseCode.js';
 const DEFAULT_HEARTBEAT_MS = 30_000;
 const DEFAULT_MAX_PAYLOAD = 1024 * 1024;
 export class WebSocketServer {
+    static BROADCAST_CHANNEL = 'ws:broadcast';
     _httpServer;
     _wss;
     _heartbeatMs;
@@ -16,6 +18,7 @@ export class WebSocketServer {
     _started = false;
     _draining = false;
     _upgradeListener = null;
+    _broadcastHandler = null;
     constructor(httpServer, options = {}) {
         this._httpServer = httpServer;
         this._heartbeatMs = options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS;
@@ -54,13 +57,53 @@ export class WebSocketServer {
         if (this._heartbeatMs > 0) {
             this._heartbeatTimer = setInterval(() => this._heartbeat(), this._heartbeatMs);
         }
+        this._broadcastHandler = (event) => {
+            if (event !== null && typeof event === 'object' && 'path' in event && typeof event.path === 'string') {
+                this.broadcastLocal(event.path, event.message);
+            }
+        };
+        ClusterEvents.on(WebSocketServer.BROADCAST_CHANNEL, this._broadcastHandler).catch((err) => {
+            Logger.getLogger().error('WebSocketServer::start: could not subscribe to cluster broadcasts', err);
+        });
         this._started = true;
+    }
+    async broadcast(path, message) {
+        await ClusterEvents.emit(WebSocketServer.BROADCAST_CHANNEL, { path: path, message: message });
+    }
+    broadcastLocal(path, message) {
+        if (!this._endpoints.has(path)) {
+            return 0;
+        }
+        let payload = null;
+        let sent = 0;
+        for (const ws of this._activeSockets) {
+            const state = this._connections.get(ws);
+            if (!state || state.ctx.path !== path || ws.readyState !== WebSocket.OPEN) {
+                continue;
+            }
+            try {
+                if (!state.endpoint.endpoint.acceptsBroadcast(state.ctx, message)) {
+                    continue;
+                }
+                payload ??= JSON.stringify(message);
+                ws.send(payload);
+                sent++;
+            }
+            catch (err) {
+                Logger.getLogger().warn(`WebSocketServer::broadcastLocal: sending on '${path}' failed`, err);
+            }
+        }
+        return sent;
     }
     async stop() {
         if (!this._started) {
             return;
         }
         this._draining = true;
+        if (this._broadcastHandler) {
+            ClusterEvents.off(WebSocketServer.BROADCAST_CHANNEL, this._broadcastHandler);
+            this._broadcastHandler = null;
+        }
         if (this._heartbeatTimer) {
             clearInterval(this._heartbeatTimer);
             this._heartbeatTimer = null;

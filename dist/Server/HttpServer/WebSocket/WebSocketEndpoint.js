@@ -3,6 +3,9 @@ export class WebSocketEndpoint {
     }
     async onMessage(_ctx, _body) {
     }
+    acceptsBroadcast(_ctx, _message) {
+        return true;
+    }
     async onClose(_ctx, _code, _reason) {
     }
 }
