@@ -75,6 +75,11 @@ All notable changes to this project are documented in this file.
 - **Fix:** plugin services, cron jobs and ACL controllers (`IServiceProvider`, `ICronJobProvider`, `IACLContributionProvider`) were never picked up in a real `BackendApp`. Plugins register their providers in `onEnable()`, which runs inside `PluginService.start()` during `startAll()`, but the providers were collected before `startAll()`. `BackendApp.start()` now starts every registered `PluginService` first (`_startPluginServices()`), and `ServiceManager.startAll()` skips services that are already started. The start order does not change when the `PluginService` is registered first, which all examples and known hosts do.
 - **Fix:** Swagger docs listed every enum without values (`oneOf: []`), because the converter expected the vts enum description as an array while vts describes it as an object; array schemas now also document their element type (`items`).
 - **Fix:** `ServiceManager.stopAll()` logged a warning with stack trace for every service that was not running (never started, failed to start); it now skips them.
+- **Security:** peer dependency minimums raised to versions with fixes — `typeorm` 0.3.20 → 0.3.31 (SQL injection in `save`/`update` and `orderBy`, GHSA-q2pj-6v73-8rgj), `express` ^5.3.0 (pulls in fixed `proxy-addr` — IP spoofing behind `trust proxy`, `body-parser`, `qs`, `path-to-regexp`), `mysql2` ^3.25.0 (SQL injection under `NO_BACKSLASH_ESCAPES`), `uuid` ^11.1.1. `npm audit` drops from 34 to 10 findings (0 high; the rest is dev-only or has no fix in range).
+- Peer dependencies now declare the packages `dist/` imports at runtime: `figtree-schemas` (was dev-only), `winston-transport` and `body-parser` (were only present transitively).
+- **Fix:** `QdrantDbCollection.search()` uses the Query API — `@qdrant/js-client-rest` 1.21 (inside the declared `^1.18.0` range) removed `search()`, so the call failed with "is not a function" on a fresh install.
+- **Fix:** `FileHelper.create()` with a stream: compiles against current `@types/node` 22 and rejects a non-readable stream with a clear `TypeError`.
+- Dev: `chromadb` pinned to `~3.3.3` for the build — the typings of chromadb ≥ 3.4 import `@hey-api/client-fetch`, which chromadb only lists as a devDependency.
 
 ## [1.1.0] - 2026-06-10
 

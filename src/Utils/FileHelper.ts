@@ -180,6 +180,15 @@ export class FileHelper {
             | AsyncIterable<string | NodeJS.ArrayBufferView>
             | Stream
     ): Promise<void> {
+        if (content instanceof Stream) {
+            // fs writes a readable stream as an async iterable; a bare Stream is not writable data
+            if (!(Symbol.asyncIterator in content)) {
+                throw new TypeError('FileHelper::create: the stream is not readable (no async iterator)');
+            }
+
+            return writeFile(file, content as AsyncIterable<string | NodeJS.ArrayBufferView>);
+        }
+
         return writeFile(file, content);
     }
 

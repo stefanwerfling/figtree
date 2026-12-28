@@ -47,13 +47,13 @@ export class QdrantDbCollection {
         });
     }
     async search(vector, limit, filter) {
-        const result = await this._client.getClient().search(this._name, {
-            vector: vector,
+        const result = await this._client.getClient().query(this._name, {
+            query: vector,
             limit: limit,
             filter: filter,
             with_payload: true
         });
-        return result.map(hit => ({
+        return result.points.map(hit => ({
             id: hit.id,
             score: hit.score,
             payload: hit.payload ?? null

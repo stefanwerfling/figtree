@@ -1,6 +1,7 @@
 import { Ets } from 'ets';
 import { stat, rename, unlink, readFile, chmod, writeFile, realpath } from 'fs/promises';
 import { createReadStream } from 'fs';
+import { Stream } from 'node:stream';
 import { Logger } from '../Logger/Logger.js';
 export class FileHelper {
     static logDebugging = false;
@@ -108,6 +109,12 @@ export class FileHelper {
         return chmod(apath, mode);
     }
     static async create(file, content) {
+        if (content instanceof Stream) {
+            if (!(Symbol.asyncIterator in content)) {
+                throw new TypeError('FileHelper::create: the stream is not readable (no async iterator)');
+            }
+            return writeFile(file, content);
+        }
         return writeFile(file, content);
     }
     static async realPath(apath) {

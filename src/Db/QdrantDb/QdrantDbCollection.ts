@@ -143,14 +143,15 @@ export abstract class QdrantDbCollection {
      * @returns {Promise<QdrantHit[]>}
      */
     public async search(vector: number[], limit: number, filter?: Record<string, unknown>): Promise<QdrantHit[]> {
-        const result = await this._client.getClient().search(this._name, {
-            vector: vector,
+        // Query API (client >= 1.10): `search()` was removed in @qdrant/js-client-rest 1.21
+        const result = await this._client.getClient().query(this._name, {
+            query: vector,
             limit: limit,
             filter: filter,
             with_payload: true
         });
 
-        return result.map(hit => ({
+        return result.points.map(hit => ({
             id: hit.id,
             score: hit.score,
             payload: (hit.payload as Record<string, unknown> | null) ?? null
