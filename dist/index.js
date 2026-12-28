@@ -78,6 +78,7 @@ export { HttpUpload } from './Server/HttpServer/HttpUpload.js';
 export { HttpFileStream } from './Server/HttpServer/HttpFileStream.js';
 export { SwaggerUIRoute } from './Server/HttpServer/Routes/SwaggerUIRoute.js';
 export { ServiceRoute } from './Server/HttpServer/Routes/ServiceRoute.js';
+export { HealthRoute } from './Server/HttpServer/Routes/HealthRoute.js';
 export { ProcessAwait } from './Process/ProcessAwait.js';
 export { ServiceError } from './Service/ServiceError.js';
 export { ServiceAbstract } from './Service/ServiceAbstract.js';
@@ -128,4 +129,7 @@ export { MetricCounter } from './Metrics/MetricCounter.js';
 export { MetricGauge } from './Metrics/MetricGauge.js';
 export { MetricHistogram } from './Metrics/MetricHistogram.js';
 export { MetricRegistry } from './Metrics/MetricRegistry.js';
+export { HealthCheckProviderType } from './Health/HealthCheckProviderType.js';
+export { HealthCheckProviders } from './Health/HealthCheckProviders.js';
+export { HealthReporter, HealthStatus, SchemaHealthReport, SchemaHealthReportCheck } from './Health/HealthReporter.js';
 //# sourceMappingURL=index.js.map

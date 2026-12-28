@@ -61,7 +61,12 @@ export class SchemaHelper {
             oneOf: [] as object[]
         };
 
-        if ('values' in descript && Array.isArray(descript.values)) {
+        if (('description' in descript) && (typeof descript.description === 'string')) {
+            rEnum.description = descript.description;
+        }
+
+        // vts describes an enum as {values: {<enum value>: {description: <enum key>}}}
+        if ('values' in descript && (typeof descript.values === 'object') && (descript.values !== null)) {
             for (const [key, value] of Object.entries(descript.values)) {
                 let description = '';
 
@@ -108,6 +113,24 @@ export class SchemaHelper {
         return rObject;
     }
 
+    protected static _convertArray(descript: object): object {
+        const rArray = {
+            type: 'array',
+            description: undefined as undefined|string,
+            items: {} as object
+        };
+
+        if (('description' in descript) && (typeof descript.description === 'string')) {
+            rArray.description = descript.description;
+        }
+
+        if (('items' in descript) && (typeof descript.items === 'object') && (descript.items !== null)) {
+            rArray.items = this._convertByType(descript.items) ?? {};
+        }
+
+        return rArray;
+    }
+
     public static _convertByType(descript: object): object|null {
         if ('type' in descript) {
             // object
@@ -137,6 +160,9 @@ export class SchemaHelper {
 
                 case 'enum':
                     return this._convertEnum(descript);
+
+                case 'array':
+                    return this._convertArray(descript);
 
                 default:
                     return this._convertType(descript);

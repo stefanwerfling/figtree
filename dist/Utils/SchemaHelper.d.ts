@@ -14,6 +14,7 @@ export declare class SchemaHelper {
     protected static _convertOr(descript: object): object;
     protected static _convertEnum(descript: object): object;
     protected static _convertObject(descript: object): object;
+    protected static _convertArray(descript: object): object;
     static _convertByType(descript: object): object | null;
     static convertSchemaToSwagger<T>(schema: Schema<T>): any;
     static convertSchemaToSwaggerResponse<T>(statusCode: string, schema: Schema<T>): any;

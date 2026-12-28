@@ -154,6 +154,7 @@ export {HttpUploadChunkInfo, FnHttpUploadHandleSuccess, HttpUpload} from './Serv
 export {HttpFileStream} from './Server/HttpServer/HttpFileStream.js';
 export {SwaggerUIRoute} from './Server/HttpServer/Routes/SwaggerUIRoute.js';
 export {ServiceRoute} from './Server/HttpServer/Routes/ServiceRoute.js';
+export {HealthRoute, HealthRouteOptions} from './Server/HttpServer/Routes/HealthRoute.js';
 
 // Process -------------------------------------------------------------------------------------------------------------
 export {ProcessAwait} from './Process/ProcessAwait.js';
@@ -259,3 +260,15 @@ export {MetricCounter} from './Metrics/MetricCounter.js';
 export {MetricGauge} from './Metrics/MetricGauge.js';
 export {MetricHistogram} from './Metrics/MetricHistogram.js';
 export {MetricRegistry, MetricCollector} from './Metrics/MetricRegistry.js';
+export {HealthCheckProviderType} from './Health/HealthCheckProviderType.js';
+export {IHealthCheckProvider, HealthCheck, HealthCheckResult} from './Health/IHealthCheckProvider.js';
+export {HealthCheckProviders} from './Health/HealthCheckProviders.js';
+export {
+    HealthReporter,
+    HealthReporterOptions,
+    HealthStatus,
+    HealthReport,
+    HealthReportCheck,
+    SchemaHealthReport,
+    SchemaHealthReportCheck
+} from './Health/HealthReporter.js';

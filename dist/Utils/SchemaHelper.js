@@ -36,7 +36,10 @@ export class SchemaHelper {
             type: 'string',
             oneOf: []
         };
-        if ('values' in descript && Array.isArray(descript.values)) {
+        if (('description' in descript) && (typeof descript.description === 'string')) {
+            rEnum.description = descript.description;
+        }
+        if ('values' in descript && (typeof descript.values === 'object') && (descript.values !== null)) {
             for (const [key, value] of Object.entries(descript.values)) {
                 let description = '';
                 if (('description' in value) && (typeof value.description === 'string')) {
@@ -73,6 +76,20 @@ export class SchemaHelper {
         }
         return rObject;
     }
+    static _convertArray(descript) {
+        const rArray = {
+            type: 'array',
+            description: undefined,
+            items: {}
+        };
+        if (('description' in descript) && (typeof descript.description === 'string')) {
+            rArray.description = descript.description;
+        }
+        if (('items' in descript) && (typeof descript.items === 'object') && (descript.items !== null)) {
+            rArray.items = this._convertByType(descript.items) ?? {};
+        }
+        return rArray;
+    }
     static _convertByType(descript) {
         if ('type' in descript) {
             switch (descript.type) {
@@ -83,6 +100,8 @@ export class SchemaHelper {
                     return this._convertOr(descript);
                 case 'enum':
                     return this._convertEnum(descript);
+                case 'array':
+                    return this._convertArray(descript);
                 default:
                     return this._convertType(descript);
             }
