@@ -272,3 +272,6 @@ export {
     SchemaHealthReport,
     SchemaHealthReportCheck
 } from './Health/HealthReporter.js';
+export {LoggerTransportProviderType} from './Logger/LoggerTransportProviderType.js';
+export {ILoggerTransportProvider} from './Logger/ILoggerTransportProvider.js';
+export {LoggerTransportProviders} from './Logger/LoggerTransportProviders.js';

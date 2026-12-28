@@ -9,6 +9,7 @@ import { Config } from '../Config/Config.js';
 import { ConfigBackend } from '../Config/ConfigBackend.js';
 import { Args } from '../Env/Args.js';
 import { Logger } from '../Logger/Logger.js';
+import { LoggerTransportProviders } from '../Logger/LoggerTransportProviders.js';
 import { OnBackendLifecycleEvent } from '../Plugins/OnBackendLifecycleEvent.js';
 import { PluginManager } from '../Plugins/PluginManager.js';
 import { PluginService } from './Services/PluginService.js';
@@ -28,6 +29,7 @@ export class BackendApp {
     _appName = 'figtree';
     _args = null;
     _serviceManager = new ServiceManager();
+    _pluginLoggerTransports = [];
     constructor(name = 'figtree') {
         this._appName = name;
         BackendApp._instances.set(name, this);
@@ -90,6 +92,43 @@ export class BackendApp {
                 await this._serviceManager.start(service.getServiceName());
             }
         }
+    }
+    async _initLoggerFromPlugins() {
+        if (!PluginManager.hasInstance()) {
+            return;
+        }
+        let transports;
+        try {
+            transports = await new LoggerTransportProviders().getProvidersTransports();
+        }
+        catch (err) {
+            Logger.getLogger().warn('BackendApp::_initLoggerFromPlugins: failed to load plugin logger transports', err);
+            return;
+        }
+        const logger = Logger.getLogger();
+        for (const transport of transports) {
+            if (logger.transports.includes(transport) || this._pluginLoggerTransports.includes(transport)) {
+                continue;
+            }
+            logger.add(transport);
+            this._pluginLoggerTransports.push(transport);
+        }
+        if (this._pluginLoggerTransports.length > 0) {
+            logger.info('BackendApp::_initLoggerFromPlugins: added %d plugin logger transport(s)', this._pluginLoggerTransports.length);
+        }
+    }
+    _closePluginLoggerTransports() {
+        const logger = Logger.getLogger();
+        for (const transport of this._pluginLoggerTransports) {
+            try {
+                logger.remove(transport);
+                transport.close?.();
+            }
+            catch (err) {
+                console.error('BackendApp::_closePluginLoggerTransports: closing a transport failed', err);
+            }
+        }
+        this._pluginLoggerTransports = [];
     }
     async _initServicesFromPlugins() {
         if (!PluginManager.hasInstance()) {
@@ -167,6 +206,7 @@ export class BackendApp {
                     await ClusterJobCoordinator.getInstance().stop();
                 }
                 await Promise.race([this._serviceManager.stopAll(), timeout]);
+                this._closePluginLoggerTransports();
                 Logger.getLogger().info('... End.');
             }
             catch (e) {
@@ -180,6 +220,7 @@ export class BackendApp {
         Logger.getLogger().info('Start %s Service ...', Config.getInstance().getAppName());
         await this._initServices();
         await this._startPluginServices();
+        await this._initLoggerFromPlugins();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();
         await ClusterEvents.start();

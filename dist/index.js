@@ -132,4 +132,6 @@ export { MetricRegistry } from './Metrics/MetricRegistry.js';
 export { HealthCheckProviderType } from './Health/HealthCheckProviderType.js';
 export { HealthCheckProviders } from './Health/HealthCheckProviders.js';
 export { HealthReporter, HealthStatus, SchemaHealthReport, SchemaHealthReportCheck } from './Health/HealthReporter.js';
+export { LoggerTransportProviderType } from './Logger/LoggerTransportProviderType.js';
+export { LoggerTransportProviders } from './Logger/LoggerTransportProviders.js';
 //# sourceMappingURL=index.js.map

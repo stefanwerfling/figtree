@@ -10,6 +10,7 @@ import {Config} from '../Config/Config.js';
 import {ConfigBackend} from '../Config/ConfigBackend.js';
 import {Args} from '../Env/Args.js';
 import {Logger} from '../Logger/Logger.js';
+import {LoggerTransportProviders} from '../Logger/LoggerTransportProviders.js';
 import {OnBackendLifecycleEvent} from '../Plugins/OnBackendLifecycleEvent.js';
 import {PluginManager} from '../Plugins/PluginManager.js';
 import {PluginService} from './Services/PluginService.js';
@@ -18,6 +19,7 @@ import {ServiceManager} from '../Service/ServiceManager.js';
 import {ServiceProviders} from '../Service/ServiceProviders.js';
 import {FileHelper} from '../Utils/FileHelper.js';
 import exitHook from 'async-exit-hook';
+import TransportStream from 'winston-transport';
 
 /**
  * BackendApp
@@ -61,6 +63,12 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
      * @protected
      */
     protected _serviceManager: ServiceManager = new ServiceManager();
+
+    /**
+     * Logger transports added from plugins (removed again on shutdown)
+     * @protected
+     */
+    protected _pluginLoggerTransports: TransportStream[] = [];
 
     /**
      * constructor
@@ -185,6 +193,63 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
             }
         }
         /* eslint-enable no-await-in-loop */
+    }
+
+    /**
+     * Add the winston transports contributed by plugins via
+     * `ILoggerTransportProvider` to the logger. Runs right after the plugins
+     * are loaded. A no-op without a plugin manager; errors are logged and do
+     * not abort startup. A transport instance the logger already has is skipped.
+     * @protected
+     */
+    protected async _initLoggerFromPlugins(): Promise<void> {
+        if (!PluginManager.hasInstance()) {
+            return;
+        }
+
+        let transports: TransportStream[];
+
+        try {
+            transports = await new LoggerTransportProviders().getProvidersTransports();
+        } catch (err) {
+            Logger.getLogger().warn('BackendApp::_initLoggerFromPlugins: failed to load plugin logger transports', err);
+            return;
+        }
+
+        const logger = Logger.getLogger();
+
+        for (const transport of transports) {
+            if (logger.transports.includes(transport) || this._pluginLoggerTransports.includes(transport)) {
+                continue;
+            }
+
+            logger.add(transport);
+            this._pluginLoggerTransports.push(transport);
+        }
+
+        if (this._pluginLoggerTransports.length > 0) {
+            logger.info('BackendApp::_initLoggerFromPlugins: added %d plugin logger transport(s)', this._pluginLoggerTransports.length);
+        }
+    }
+
+    /**
+     * Remove and close the plugin logger transports (on shutdown, after all
+     * services stopped), so transports that buffer can flush.
+     * @protected
+     */
+    protected _closePluginLoggerTransports(): void {
+        const logger = Logger.getLogger();
+
+        for (const transport of this._pluginLoggerTransports) {
+            try {
+                logger.remove(transport);
+                transport.close?.();
+            } catch (err) {
+                console.error('BackendApp::_closePluginLoggerTransports: closing a transport failed', err);
+            }
+        }
+
+        this._pluginLoggerTransports = [];
     }
 
     /**
@@ -316,6 +381,8 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
 
                 await Promise.race([this._serviceManager.stopAll(), timeout]);
 
+                this._closePluginLoggerTransports();
+
                 Logger.getLogger().info('... End.');
             } catch (e) {
                 Logger.getLogger().error('BackendApp::start::exitHook: Error during shutdown:', e);
@@ -330,6 +397,7 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
         Logger.getLogger().info('Start %s Service ...', Config.getInstance().getAppName());
         await this._initServices();
         await this._startPluginServices();
+        await this._initLoggerFromPlugins();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();
 
