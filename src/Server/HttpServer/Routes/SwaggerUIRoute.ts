@@ -1,5 +1,9 @@
 import {Router} from 'express';
+import {Logger} from '../../../Logger/Logger.js';
+import {PluginManager} from '../../../Plugins/PluginManager.js';
 import {SchemaHelper} from '../../../Utils/SchemaHelper.js';
+import {SwaggerExtension} from '../Swagger/ISwaggerExtensionProvider.js';
+import {SwaggerExtensionProviders} from '../Swagger/SwaggerExtensionProviders.js';
 import {DefaultRouteMethodeDescription} from './DefaultRoute.js';
 import {IDefaultRoute} from './IDefaultRoute.js';
 import swaggerUi from 'swagger-ui-express';
@@ -195,6 +199,76 @@ export class SwaggerUIRoute implements IDefaultRoute {
     }
 
     /**
+     * Return the OpenAPI document: the registered routes plus the additions of
+     * all `ISwaggerExtensionProvider` plugins. Built as a copy, so repeated
+     * calls do not accumulate plugin entries.
+     * @return {object}
+     */
+    public async getSpec(): Promise<Record<string, any>> {
+        const spec = structuredClone(this._openApiSpec) as Record<string, any>;
+
+        if (!PluginManager.hasInstance()) {
+            return spec;
+        }
+
+        let extensions: SwaggerExtension[];
+
+        try {
+            extensions = await new SwaggerExtensionProviders().getProvidersExtensions();
+        } catch (err) {
+            Logger.getLogger().warn('SwaggerUIRoute::getSpec: failed to load plugin swagger extensions', err);
+            return spec;
+        }
+
+        for (const extension of extensions) {
+            SwaggerUIRoute._mergeExtension(spec, extension);
+        }
+
+        return spec;
+    }
+
+    /**
+     * Merge one plugin extension into the spec; existing entries win
+     * @param {Record<string, any>} spec
+     * @param {SwaggerExtension} extension
+     * @protected
+     */
+    protected static _mergeExtension(spec: Record<string, any>, extension: SwaggerExtension): void {
+        for (const tag of extension.tags ?? []) {
+            spec.tags ??= [];
+
+            if (!spec.tags.some((t: {name: string;}) => t.name === tag.name)) {
+                spec.tags.push(structuredClone(tag));
+            }
+        }
+
+        for (const server of extension.servers ?? []) {
+            spec.servers ??= [];
+
+            if (!spec.servers.some((s: {url: string;}) => s.url === server.url)) {
+                spec.servers.push(structuredClone(server));
+            }
+        }
+
+        for (const [name, scheme] of Object.entries(extension.securitySchemes ?? {})) {
+            spec.components ??= {};
+            spec.components.securitySchemes ??= {};
+
+            if (name in spec.components.securitySchemes) {
+                Logger.getLogger().warn('SwaggerUIRoute::getSpec: skipping plugin security scheme "%s" — the name is already used', name);
+                continue;
+            }
+
+            spec.components.securitySchemes[name] = structuredClone(scheme);
+        }
+
+        for (const requirement of extension.security ?? []) {
+            spec.security ??= [];
+            spec.security.push(structuredClone(requirement));
+        }
+    }
+
+    /**
      * Return the express router
      * @returns {Router}
      */
@@ -203,9 +277,10 @@ export class SwaggerUIRoute implements IDefaultRoute {
 
         routes.use('/swagger', swaggerUi.serve);
         routes.get('/swagger', (req, res, next) => {
-            const handler = swaggerUi.setup(this._openApiSpec);
-            // gibt HTML zurück
-            handler(req, res, next);
+            this.getSpec().then((spec) => {
+                // returns the swagger UI html
+                swaggerUi.setup(spec)(req, res, next);
+            }).catch(next);
         });
 
         return routes;

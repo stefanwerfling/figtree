@@ -1,5 +1,8 @@
 import { Router } from 'express';
+import { Logger } from '../../../Logger/Logger.js';
+import { PluginManager } from '../../../Plugins/PluginManager.js';
 import { SchemaHelper } from '../../../Utils/SchemaHelper.js';
+import { SwaggerExtensionProviders } from '../Swagger/SwaggerExtensionProviders.js';
 import swaggerUi from 'swagger-ui-express';
 export class SwaggerUIRoute {
     static _instance = null;
@@ -68,12 +71,58 @@ export class SwaggerUIRoute {
     registerGet(url, description) {
         this._addRouteToSwagger(url, 'get', description);
     }
+    async getSpec() {
+        const spec = structuredClone(this._openApiSpec);
+        if (!PluginManager.hasInstance()) {
+            return spec;
+        }
+        let extensions;
+        try {
+            extensions = await new SwaggerExtensionProviders().getProvidersExtensions();
+        }
+        catch (err) {
+            Logger.getLogger().warn('SwaggerUIRoute::getSpec: failed to load plugin swagger extensions', err);
+            return spec;
+        }
+        for (const extension of extensions) {
+            SwaggerUIRoute._mergeExtension(spec, extension);
+        }
+        return spec;
+    }
+    static _mergeExtension(spec, extension) {
+        for (const tag of extension.tags ?? []) {
+            spec.tags ??= [];
+            if (!spec.tags.some((t) => t.name === tag.name)) {
+                spec.tags.push(structuredClone(tag));
+            }
+        }
+        for (const server of extension.servers ?? []) {
+            spec.servers ??= [];
+            if (!spec.servers.some((s) => s.url === server.url)) {
+                spec.servers.push(structuredClone(server));
+            }
+        }
+        for (const [name, scheme] of Object.entries(extension.securitySchemes ?? {})) {
+            spec.components ??= {};
+            spec.components.securitySchemes ??= {};
+            if (name in spec.components.securitySchemes) {
+                Logger.getLogger().warn('SwaggerUIRoute::getSpec: skipping plugin security scheme "%s" — the name is already used', name);
+                continue;
+            }
+            spec.components.securitySchemes[name] = structuredClone(scheme);
+        }
+        for (const requirement of extension.security ?? []) {
+            spec.security ??= [];
+            spec.security.push(structuredClone(requirement));
+        }
+    }
     getExpressRouter() {
         const routes = Router();
         routes.use('/swagger', swaggerUi.serve);
         routes.get('/swagger', (req, res, next) => {
-            const handler = swaggerUi.setup(this._openApiSpec);
-            handler(req, res, next);
+            this.getSpec().then((spec) => {
+                swaggerUi.setup(spec)(req, res, next);
+            }).catch(next);
         });
         return routes;
     }

@@ -162,3 +162,6 @@ export { ClusterPublishableProviders } from './Cluster/ClusterPublishableProvide
 export { ConfigSchemaProviderType } from './Config/ConfigSchemaProviderType.js';
 export { IConfigSchemaProvider } from './Config/IConfigSchemaProvider.js';
 export { ConfigSchemaProviders } from './Config/ConfigSchemaProviders.js';
+export { SwaggerExtensionProviderType } from './Server/HttpServer/Swagger/SwaggerExtensionProviderType.js';
+export { ISwaggerExtensionProvider, SwaggerExtension } from './Server/HttpServer/Swagger/ISwaggerExtensionProvider.js';
+export { SwaggerExtensionProviders } from './Server/HttpServer/Swagger/SwaggerExtensionProviders.js';
