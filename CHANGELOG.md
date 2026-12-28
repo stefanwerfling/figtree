@@ -94,6 +94,7 @@ All notable changes to this project are documented in this file.
 - **Breaking (peer):** `helmet` 8 → 9 (`^9.0.0`, needs Node 22+). The response headers with figtree's CSP are byte-identical to helmet 8 (compared). Custom `_getCspDirectives()` overrides must return strings / arrays / Sets (no other iterables).
 - **Breaking (peer, optional):** `vite` 7 → 8 (`^8.4.6`, Node 20.19+ / 22.12+). `ViteHttpServer` attaches the HMR WebSocket via `server.ws.server` (`hmr.server` is deprecated in Vite 8); page, `/@vite/client`, modules and HMR (`connected` → reload on change) verified against a running server.
 - `express-rate-limit` is imported via the named `rateLimit` export — the default export is deprecated since 8.7.6 and printed a `WRN_ERL_DEPRECATED_DEFAULT_EXPORT` warning.
+- Dev: ESLint 9 → 10 with a flat config (`eslint.config.js`, `npm run lint`); `.eslintrc.json` and `ESLINT_USE_FLAT_CONFIG=false` are gone. The 204 active rules keep their severity and options (compared via `--print-config`). Dropped `eslint-plugin-import` (no ESLint 10 support; its only rule `import/extensions` is enforced by TypeScript's NodeNext resolution, TS2835) and replaced the deprecated `@stylistic/eslint-plugin-ts` with `@stylistic/eslint-plugin` (same rules, `@stylistic/*` names). `eslint-plugin-prefer-arrow` runs through a small `getSourceCode` shim. Removed 4 stale `eslint-disable` comments the flat config now reports.
 
 ## [1.1.0] - 2026-06-10
 

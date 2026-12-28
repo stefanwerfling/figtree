@@ -1,4 +1,3 @@
-/* eslint-disable max-classes-per-file */
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';

@@ -1,4 +1,3 @@
-/* eslint-disable max-classes-per-file */
 import {describe, expect, it} from 'vitest';
 import express, {Application} from 'express';
 import helmet from 'helmet';

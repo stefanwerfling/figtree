@@ -422,7 +422,6 @@ export class BaseHttpServer {
         }
 
         // add error handling
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         this._express.use((error: any, _request: Request, response: Response, _next: NextFunction): void => {
             const err = error instanceof Error ? error : new Error(String(error));
 

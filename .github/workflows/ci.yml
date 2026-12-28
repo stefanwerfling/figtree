@@ -63,9 +63,7 @@ jobs:
         run: npm run typecheck
 
       - name: Lint
-        run: npx eslint 'src/**/*.ts' 'tests/**/*.ts'
-        env:
-          ESLINT_USE_FLAT_CONFIG: 'false'
+        run: npm run lint
 
       - name: Test (incl. Redis integration)
         run: npm test

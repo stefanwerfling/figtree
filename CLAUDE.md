@@ -114,9 +114,8 @@ npm test             # Run all tests once (vitest run)
 npm run test:watch   # Run tests in watch mode
 npm run test:redis   # Redis integration tests against a throw-away Docker container (redis:7-alpine, 127.0.0.1:6390, DB 15)
 
-# Lint (ESLint v9 + legacy .eslintrc.json — flag ESLINT_USE_FLAT_CONFIG=false required)
-ESLINT_USE_FLAT_CONFIG=false npx eslint 'src/**/*.ts' 'tests/**/*.ts'
-ESLINT_USE_FLAT_CONFIG=false npx eslint 'src/**/*.ts' 'tests/**/*.ts' --fix
+npm run lint         # ESLint 10, flat config (eslint.config.js)
+npm run lint -- --fix
 ```
 
 TypeScript strict mode is enabled — `npm run compile` is the primary correctness check; `npm run typecheck` also covers `tests/` (excluded from `tsconfig.json`, and vitest does not type-check).
@@ -125,7 +124,7 @@ The CLI binary is exposed after build at `./dist/Cli/index.js` (registered as `f
 
 ## Lint conventions
 
-- ESLint config is `.eslintrc.json` (legacy format under ESLint v9 — pass `ESLINT_USE_FLAT_CONFIG=false`).
+- ESLint config is `eslint.config.js` (flat config, ESLint 10). It starts from `eslint:all` (`@eslint/js` `configs.all`) plus typescript-eslint, `@stylistic` and `prefer-arrow` (wrapped by a small `getSourceCode` shim — the plugin is unmaintained). Unused `eslint-disable` directives are reported.
 - Unused parameters / vars / caught errors must be prefixed with `_` (configured via `argsIgnorePattern: "^_"` etc.).
 - TypeScript ambient types (`NodeJS.*`, `BufferEncoding`, `NonSharedBuffer`) are listed under `globals` rather than disabling `no-undef`.
 - `no-await-in-loop` is enforced; for genuinely sequential loops (retry with backoff, dependency-ordered start/stop, short-circuit checks) use `// eslint-disable-next-line no-await-in-loop` with a one-line reason.

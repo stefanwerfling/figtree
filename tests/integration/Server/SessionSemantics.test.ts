@@ -1,4 +1,3 @@
-/* eslint-disable max-classes-per-file */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import express, {Application} from 'express';
 import {Store} from 'express-session';
