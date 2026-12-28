@@ -10,12 +10,15 @@ import { Config } from '../Config/Config.js';
 import { ConfigBackend } from '../Config/ConfigBackend.js';
 import { ConfigSchemaProviders } from '../Config/ConfigSchemaProviders.js';
 import { Args } from '../Env/Args.js';
+import { CliCommandProviders } from './Cli/CliCommandProviders.js';
+import { CliCommandRunner } from './Cli/CliCommandRunner.js';
 import { Logger } from '../Logger/Logger.js';
 import { LoggerTransportProviders } from '../Logger/LoggerTransportProviders.js';
 import { OnBackendLifecycleEvent } from '../Plugins/OnBackendLifecycleEvent.js';
 import { PluginManager } from '../Plugins/PluginManager.js';
 import { PluginService } from './Services/PluginService.js';
 import { CronJobProviders } from '../Service/CronJobProviders.js';
+import { ServiceAbstract } from '../Service/ServiceAbstract.js';
 import { ServiceManager } from '../Service/ServiceManager.js';
 import { ServiceProviders } from '../Service/ServiceProviders.js';
 import { FileHelper } from '../Utils/FileHelper.js';
@@ -92,6 +95,40 @@ export class BackendApp {
             const depsReady = service.getServiceDependencies().every((dep) => this._serviceManager.getByName(dep)?.getStatus() === ServiceStatus.Success);
             if (depsReady) {
                 await this._serviceManager.start(service.getServiceName());
+            }
+        }
+    }
+    _getCliCommands() {
+        return [];
+    }
+    async _runCliCommand(argv) {
+        const commands = [...this._getCliCommands()];
+        if (PluginManager.hasInstance()) {
+            try {
+                commands.push(...await new CliCommandProviders().getProvidersCommands());
+            }
+            catch (err) {
+                Logger.getLogger().warn('BackendApp::_runCliCommand: failed to load plugin commands', err);
+            }
+        }
+        try {
+            return await new CliCommandRunner(commands).run(argv, this._serviceManager);
+        }
+        finally {
+            await this._stopRunningServices();
+            this._closePluginLoggerTransports();
+        }
+    }
+    async _stopRunningServices() {
+        for (const service of [...this._serviceManager.getServicesOf(ServiceAbstract)].reverse()) {
+            if (service.getStatus() !== ServiceStatus.Success) {
+                continue;
+            }
+            try {
+                await this._serviceManager.stop(service.getServiceName());
+            }
+            catch (err) {
+                Logger.getLogger().warn('BackendApp::_stopRunningServices: stopping "%s" failed', service.getServiceName(), err);
             }
         }
     }
@@ -246,6 +283,44 @@ export class BackendApp {
             Logger.getLogger().error(reason);
             Logger.getLogger().error(promise);
         });
+        const commandArgv = Args.getCommandArgv();
+        if (commandArgv === null) {
+            this._registerExitHook();
+        }
+        Logger.getLogger().info('Start %s Service ...', Config.getInstance().getAppName());
+        await this._initServices();
+        await this._startPluginServices();
+        await this._validatePluginConfigs();
+        await this._initLoggerFromPlugins();
+        await this._initServicesFromPlugins();
+        await this._initACLFromPlugins();
+        if (commandArgv !== null) {
+            const exitCode = await this._runCliCommand(commandArgv);
+            process.exitCode = exitCode;
+            return;
+        }
+        await ClusterEvents.start();
+        if (ClusterRegistry.hasInstance()) {
+            if (!ClusterJobCoordinator.hasInstance()) {
+                ClusterJobCoordinator.initialize(ClusterRegistry.getInstance().getStore());
+            }
+            const coordinator = ClusterJobCoordinator.getInstance();
+            coordinator.setJobsProvider(() => this._serviceManager.getJobs());
+            await coordinator.start();
+        }
+        await this._serviceManager.startAll();
+        if (ClusterRegistry.hasInstance()) {
+            const registry = ClusterRegistry.getInstance();
+            registry.register(this._serviceManager);
+            if (ClusterJobCoordinator.hasInstance()) {
+                registry.register(ClusterJobCoordinator.getInstance());
+            }
+            await this._registerClusterPublishablesFromPlugins(registry);
+            await registry.start();
+        }
+        await this._fireLifecycleEvents('start');
+    }
+    _registerExitHook() {
         exitHook(async (callback) => {
             const timeout = new Promise((resolve) => {
                 setTimeout(() => {
@@ -274,33 +349,6 @@ export class BackendApp {
                 callback();
             }
         });
-        Logger.getLogger().info('Start %s Service ...', Config.getInstance().getAppName());
-        await this._initServices();
-        await this._startPluginServices();
-        await this._validatePluginConfigs();
-        await this._initLoggerFromPlugins();
-        await this._initServicesFromPlugins();
-        await this._initACLFromPlugins();
-        await ClusterEvents.start();
-        if (ClusterRegistry.hasInstance()) {
-            if (!ClusterJobCoordinator.hasInstance()) {
-                ClusterJobCoordinator.initialize(ClusterRegistry.getInstance().getStore());
-            }
-            const coordinator = ClusterJobCoordinator.getInstance();
-            coordinator.setJobsProvider(() => this._serviceManager.getJobs());
-            await coordinator.start();
-        }
-        await this._serviceManager.startAll();
-        if (ClusterRegistry.hasInstance()) {
-            const registry = ClusterRegistry.getInstance();
-            registry.register(this._serviceManager);
-            if (ClusterJobCoordinator.hasInstance()) {
-                registry.register(ClusterJobCoordinator.getInstance());
-            }
-            await this._registerClusterPublishablesFromPlugins(registry);
-            await registry.start();
-        }
-        await this._fireLifecycleEvents('start');
     }
     async _fireLifecycleEvents(phase) {
         if (!PluginManager.hasInstance()) {

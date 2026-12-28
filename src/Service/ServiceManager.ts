@@ -395,6 +395,11 @@ export class ServiceManager implements ClusterPublishable {
         const services = [...this._services].reverse();
 
         for await (const service of services) {
+            // not running (never started, failed, or already stopped as a dependent)
+            if (service.getStatus() !== ServiceStatus.Success) {
+                continue;
+            }
+
             try {
                 await this._stopRecursive(service.getServiceName());
 

@@ -1,7 +1,18 @@
 export class Args {
+    static COMMAND_SEPARATOR = '--';
+    static getAppArgv() {
+        const argv = process.argv.slice(2);
+        const index = argv.indexOf(Args.COMMAND_SEPARATOR);
+        return index === -1 ? argv : argv.slice(0, index);
+    }
+    static getCommandArgv() {
+        const argv = process.argv.slice(2);
+        const index = argv.indexOf(Args.COMMAND_SEPARATOR);
+        return index === -1 ? null : argv.slice(index + 1);
+    }
     static get(schema) {
         const args = {};
-        const processArgs = process.argv.slice(2, process.argv.length);
+        const processArgs = Args.getAppArgv();
         processArgs.forEach((arg) => {
             if (arg.slice(0, 2) === '--') {
                 const longArg = arg.split('=');

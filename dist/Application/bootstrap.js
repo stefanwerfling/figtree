@@ -90,6 +90,13 @@ export const bootstrap = async (appFactory, options) => {
             }
         };
     }
+    if (Args.getCommandArgv() !== null) {
+        return {
+            start: async () => {
+                await appFactory().start();
+            }
+        };
+    }
     const configPath = await _resolveConfigPath(options?.configFile);
     const fromFile = await _readClusterConfigFile(configPath);
     const clusterCfg = _applyClusterEnv(fromFile);

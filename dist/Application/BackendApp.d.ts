@@ -2,6 +2,7 @@ import { ConfigOptions, DefaultArgs } from 'figtree-schemas';
 import { Schema } from 'vts';
 import { ClusterRegistry } from '../Cluster/ClusterRegistry.js';
 import { ConfigBackend } from '../Config/ConfigBackend.js';
+import { CliCommand } from './Cli/CliCommand.js';
 import { ServiceManager } from '../Service/ServiceManager.js';
 import TransportStream from 'winston-transport';
 export declare abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions> {
@@ -18,6 +19,9 @@ export declare abstract class BackendApp<A extends DefaultArgs, _C extends Confi
     protected _initLogger(): void;
     protected _initServices(): Promise<void>;
     protected _startPluginServices(): Promise<void>;
+    protected _getCliCommands(): CliCommand[];
+    protected _runCliCommand(argv: string[]): Promise<number>;
+    protected _stopRunningServices(): Promise<void>;
     protected _validatePluginConfigs(): Promise<void>;
     protected _initLoggerFromPlugins(): Promise<void>;
     protected _registerClusterPublishablesFromPlugins(registry: ClusterRegistry): Promise<void>;
@@ -25,6 +29,7 @@ export declare abstract class BackendApp<A extends DefaultArgs, _C extends Confi
     protected _initServicesFromPlugins(): Promise<void>;
     protected _initACLFromPlugins(): Promise<void>;
     start(): Promise<void>;
+    protected _registerExitHook(): void;
     private _fireLifecycleEvents;
     getServiceManager(): ServiceManager;
 }

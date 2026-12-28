@@ -205,6 +205,15 @@ export const bootstrap = async(
         };
     }
 
+    // `node app.js -- <command>`: a CLI command runs in this process, never in a cluster
+    if (Args.getCommandArgv() !== null) {
+        return {
+            start: async(): Promise<void> => {
+                await appFactory().start();
+            }
+        };
+    }
+
     const configPath = await _resolveConfigPath(options?.configFile);
     const fromFile = await _readClusterConfigFile(configPath);
     const clusterCfg = _applyClusterEnv(fromFile);

@@ -11,12 +11,16 @@ import {Config} from '../Config/Config.js';
 import {ConfigBackend} from '../Config/ConfigBackend.js';
 import {ConfigSchemaProviders} from '../Config/ConfigSchemaProviders.js';
 import {Args} from '../Env/Args.js';
+import {CliCommand} from './Cli/CliCommand.js';
+import {CliCommandProviders} from './Cli/CliCommandProviders.js';
+import {CliCommandRunner} from './Cli/CliCommandRunner.js';
 import {Logger} from '../Logger/Logger.js';
 import {LoggerTransportProviders} from '../Logger/LoggerTransportProviders.js';
 import {OnBackendLifecycleEvent} from '../Plugins/OnBackendLifecycleEvent.js';
 import {PluginManager} from '../Plugins/PluginManager.js';
 import {PluginService} from './Services/PluginService.js';
 import {CronJobProviders} from '../Service/CronJobProviders.js';
+import {ServiceAbstract} from '../Service/ServiceAbstract.js';
 import {ServiceManager} from '../Service/ServiceManager.js';
 import {ServiceProviders} from '../Service/ServiceProviders.js';
 import {FileHelper} from '../Utils/FileHelper.js';
@@ -195,6 +199,62 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
             }
         }
         /* eslint-enable no-await-in-loop */
+    }
+
+    /**
+     * CLI commands of the host app. Override to add commands; a host command
+     * wins over a plugin command with the same name.
+     * @return {CliCommand[]}
+     * @protected
+     */
+    protected _getCliCommands(): CliCommand[] {
+        return [];
+    }
+
+    /**
+     * Run a CLI command (`node app.js -- <command> ...`) instead of the server
+     * start. Config, logger and plugins are loaded; only the services the
+     * command lists are started. All running services are stopped afterwards.
+     * @param {string[]} argv arguments after the command separator
+     * @return {number} exit code
+     * @protected
+     */
+    protected async _runCliCommand(argv: string[]): Promise<number> {
+        const commands = [...this._getCliCommands()];
+
+        if (PluginManager.hasInstance()) {
+            try {
+                commands.push(...await new CliCommandProviders().getProvidersCommands());
+            } catch (err) {
+                Logger.getLogger().warn('BackendApp::_runCliCommand: failed to load plugin commands', err);
+            }
+        }
+
+        try {
+            return await new CliCommandRunner(commands).run(argv, this._serviceManager);
+        } finally {
+            await this._stopRunningServices();
+            this._closePluginLoggerTransports();
+        }
+    }
+
+    /**
+     * Stop the services that are running, in reverse registration order
+     * @protected
+     */
+    protected async _stopRunningServices(): Promise<void> {
+        for (const service of [...this._serviceManager.getServicesOf(ServiceAbstract)].reverse()) {
+            if (service.getStatus() !== ServiceStatus.Success) {
+                continue;
+            }
+
+            try {
+                // eslint-disable-next-line no-await-in-loop -- reverse dependency order
+                await this._serviceManager.stop(service.getServiceName());
+            } catch (err) {
+                Logger.getLogger().warn('BackendApp::_stopRunningServices: stopping "%s" failed', service.getServiceName(), err);
+            }
+        }
     }
 
     /**
@@ -453,39 +513,15 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
             Logger.getLogger().error(promise);
         });
 
-        exitHook(async(callback): Promise<void> => {
-            const timeout = new Promise<void>((resolve) => {
-                setTimeout(() => {
-                    Logger.getLogger().warn('BackendApp::start::exitHook: Shutdown timeout reached, forcing exit.');
-                    resolve();
-                }, 10_000);
-            });
+        // `node app.js -- <command>`: run a CLI command instead of the server
+        const commandArgv = Args.getCommandArgv();
 
-            try {
-                Logger.getLogger().info('Stop %s Service ...', Config.getInstance().getAppName());
-
-                await this._fireLifecycleEvents('stop');
-
-                if (ClusterRegistry.hasInstance()) {
-                    await ClusterRegistry.getInstance().stop();
-                }
-
-                if (ClusterJobCoordinator.hasInstance()) {
-                    await ClusterJobCoordinator.getInstance().stop();
-                }
-
-                await Promise.race([this._serviceManager.stopAll(), timeout]);
-
-                this._closePluginLoggerTransports();
-
-                Logger.getLogger().info('... End.');
-            } catch (e) {
-                Logger.getLogger().error('BackendApp::start::exitHook: Error during shutdown:', e);
-                console.trace();
-            } finally {
-                callback();
-            }
-        });
+        // Not in command mode: async-exit-hook ends the process with exit code 0
+        // on 'beforeExit', which would hide the command's exit code; the command
+        // run stops its services itself.
+        if (commandArgv === null) {
+            this._registerExitHook();
+        }
 
         // -------------------------------------------------------------------------------------------------------------
 
@@ -496,6 +532,14 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
         await this._initLoggerFromPlugins();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();
+
+        if (commandArgv !== null) {
+            const exitCode = await this._runCliCommand(commandArgv);
+            // set once at the end of the command run — nothing else writes the exit code here
+            // eslint-disable-next-line require-atomic-updates
+            process.exitCode = exitCode;
+            return;
+        }
 
         // Cluster set up → attach the ClusterEvents handlers registered so far (no-op without cluster).
         await ClusterEvents.start();
@@ -532,6 +576,47 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
         // Plugin lifecycle hooks — fired after services and the cluster
         // registry are fully up.
         await this._fireLifecycleEvents('start');
+    }
+
+    /**
+     * Register the shutdown handler (SIGINT/SIGTERM/exit): lifecycle stop
+     * events, cluster registry and job coordinator, then all services.
+     * @protected
+     */
+    protected _registerExitHook(): void {
+        exitHook(async(callback): Promise<void> => {
+            const timeout = new Promise<void>((resolve) => {
+                setTimeout(() => {
+                    Logger.getLogger().warn('BackendApp::start::exitHook: Shutdown timeout reached, forcing exit.');
+                    resolve();
+                }, 10_000);
+            });
+
+            try {
+                Logger.getLogger().info('Stop %s Service ...', Config.getInstance().getAppName());
+
+                await this._fireLifecycleEvents('stop');
+
+                if (ClusterRegistry.hasInstance()) {
+                    await ClusterRegistry.getInstance().stop();
+                }
+
+                if (ClusterJobCoordinator.hasInstance()) {
+                    await ClusterJobCoordinator.getInstance().stop();
+                }
+
+                await Promise.race([this._serviceManager.stopAll(), timeout]);
+
+                this._closePluginLoggerTransports();
+
+                Logger.getLogger().info('... End.');
+            } catch (e) {
+                Logger.getLogger().error('BackendApp::start::exitHook: Error during shutdown:', e);
+                console.trace();
+            } finally {
+                callback();
+            }
+        });
     }
 
     /**

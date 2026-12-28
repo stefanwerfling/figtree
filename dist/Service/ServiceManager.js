@@ -166,6 +166,9 @@ export class ServiceManager {
         this.stopMonitor();
         const services = [...this._services].reverse();
         for await (const service of services) {
+            if (service.getStatus() !== ServiceStatus.Success) {
+                continue;
+            }
             try {
                 await this._stopRecursive(service.getServiceName());
                 Logger.getLogger().info(`Service stopped: ${service.constructor.name}`);
