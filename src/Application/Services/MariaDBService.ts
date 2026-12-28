@@ -3,8 +3,10 @@ import {ClusterMutex} from '../../Cluster/ClusterMutex.js';
 import {Config} from '../../Config/Config.js';
 import {DBHelper} from '../../Db/MariaDb/DBHelper.js';
 import {DbSetupStateRepository} from '../../Db/MariaDb/Defaults/Repository/DbSetupStateRepository.js';
+import {DBEntityContributions, DBEntityProviders, mixedListToArray} from './MariaDBService/DBEntityProviders.js';
 import {DBLoaderType} from './MariaDBService/DBLoader.js';
 import {Logger} from '../../Logger/Logger.js';
+import {PluginManager} from '../../Plugins/PluginManager.js';
 import {ServiceAbstract} from '../../Service/ServiceAbstract.js';
 import {ServiceError} from '../../Service/ServiceError.js';
 import {StringHelper} from '../../Utils/StringHelper.js';
@@ -111,14 +113,15 @@ export class MariaDBService extends ServiceAbstract {
 
     /**
      * run setup hooks
+     * @param {DBSetupHook[]} hooks host hooks plus plugin hooks; defaults to the host hooks
      * @protected
      */
-    protected async _runSetupHooks(): Promise<void> {
+    protected async _runSetupHooks(hooks: DBSetupHook[] = this._setupHooks): Promise<void> {
         const repo = DbSetupStateRepository.getInstance();
 
         // sequential by design — hooks have ordering requirements and check/write applied state
         /* eslint-disable no-await-in-loop */
-        for (const hook of this._setupHooks) {
+        for (const hook of hooks) {
             if (hook.mode === 'once') {
                 const applied = await repo.isApplied(hook.id);
                 if (applied) {continue;}
@@ -143,6 +146,19 @@ export class MariaDBService extends ServiceAbstract {
     protected async _setupDatabase(mysql: ConfigDbOptionsMySql): Promise<void> {
         const migrationsRun = this._options.migrationsRun ?? true;
         const baseline = this._options.baseline;
+        const plugin = await this._getPluginContributions();
+
+        let entities = await this._loader.loadEntities();
+        let migrations = this._loader.loadMigrations();
+
+        // without plugin contributions the host lists are passed on unchanged
+        if (plugin.entities.length > 0) {
+            entities = [...new Set([...mixedListToArray(entities), ...plugin.entities])];
+        }
+
+        if (plugin.migrations.length > 0) {
+            migrations = [...new Set([...mixedListToArray(migrations), ...plugin.migrations])];
+        }
 
         await DBHelper.init({
             type: 'mysql',
@@ -151,8 +167,8 @@ export class MariaDBService extends ServiceAbstract {
             username: mysql.username,
             password: mysql.password,
             database: mysql.database,
-            entities: await this._loader.loadEntities(),
-            migrations: this._loader.loadMigrations(),
+            entities: entities,
+            migrations: migrations,
             // With a baseline configured, defer migrations out of
             // DataSource.initialize() so the legacy schema can be stamped
             // before any migration runs.
@@ -164,7 +180,58 @@ export class MariaDBService extends ServiceAbstract {
             await DBHelper.runMigrations(undefined, baseline);
         }
 
-        await this._runSetupHooks();
+        await this._runSetupHooks(this._mergeSetupHooks(plugin.setupHooks));
+    }
+
+    /**
+     * Collect entities, migrations and setup hooks that plugins contribute to
+     * this service via `IDBEntityProvider`. Empty without a plugin manager; a
+     * failure is logged and treated as "no contributions".
+     * @return {DBEntityContributions}
+     * @protected
+     */
+    protected async _getPluginContributions(): Promise<DBEntityContributions> {
+        const empty: DBEntityContributions = {entities: [], migrations: [], setupHooks: []};
+
+        if (!PluginManager.hasInstance()) {
+            return empty;
+        }
+
+        try {
+            return await new DBEntityProviders().getContributions(this.getServiceName());
+        } catch (err) {
+            Logger.getLogger().warn('MariaDBService::_getPluginContributions: failed to load plugin DB contributions', err);
+            return empty;
+        }
+    }
+
+    /**
+     * Host setup hooks followed by plugin setup hooks. A plugin hook whose id
+     * is already taken is skipped: the applied state is stored per id, so a
+     * duplicate would be treated as already applied.
+     * @param {DBSetupHook[]} pluginHooks
+     * @return {DBSetupHook[]}
+     * @protected
+     */
+    protected _mergeSetupHooks(pluginHooks: DBSetupHook[]): DBSetupHook[] {
+        const hooks = [...this._setupHooks];
+        const ids = new Set(hooks.map((hook) => hook.id));
+
+        for (const hook of pluginHooks) {
+            if (ids.has(hook.id)) {
+                Logger.getLogger().warn(
+                    'MariaDBService::_mergeSetupHooks: skipping plugin setup hook "%s" — the id is already used',
+                    hook.id
+                );
+
+                continue;
+            }
+
+            ids.add(hook.id);
+            hooks.push(hook);
+        }
+
+        return hooks;
     }
 
     /**

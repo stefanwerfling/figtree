@@ -114,6 +114,8 @@ export { BackendCluster } from './Application/BackendCluster.js';
 export { bootstrap } from './Application/bootstrap.js';
 export { PluginService } from './Application/Services/PluginService.js';
 export { DBLoader } from './Application/Services/MariaDBService/DBLoader.js';
+export { DBEntityProviderType, DEFAULT_DB_ENTITY_TARGET } from './Application/Services/MariaDBService/DBEntityProviderType.js';
+export { DBEntityProviders, mixedListToArray } from './Application/Services/MariaDBService/DBEntityProviders.js';
 export { MariaDBService } from './Application/Services/MariaDBService.js';
 export { DBBatchWriteService } from './Application/Services/DBBatchWriteService.js';
 export { InfluxDBService } from './Application/Services/InfluxDBService.js';

@@ -3,7 +3,9 @@ import { ClusterMutex } from '../../Cluster/ClusterMutex.js';
 import { Config } from '../../Config/Config.js';
 import { DBHelper } from '../../Db/MariaDb/DBHelper.js';
 import { DbSetupStateRepository } from '../../Db/MariaDb/Defaults/Repository/DbSetupStateRepository.js';
+import { DBEntityProviders, mixedListToArray } from './MariaDBService/DBEntityProviders.js';
 import { Logger } from '../../Logger/Logger.js';
+import { PluginManager } from '../../Plugins/PluginManager.js';
 import { ServiceAbstract } from '../../Service/ServiceAbstract.js';
 import { ServiceError } from '../../Service/ServiceError.js';
 import { StringHelper } from '../../Utils/StringHelper.js';
@@ -25,9 +27,9 @@ export class MariaDBService extends ServiceAbstract {
     registerSetupHook(hook) {
         this._setupHooks.push(hook);
     }
-    async _runSetupHooks() {
+    async _runSetupHooks(hooks = this._setupHooks) {
         const repo = DbSetupStateRepository.getInstance();
-        for (const hook of this._setupHooks) {
+        for (const hook of hooks) {
             if (hook.mode === 'once') {
                 const applied = await repo.isApplied(hook.id);
                 if (applied) {
@@ -46,6 +48,15 @@ export class MariaDBService extends ServiceAbstract {
     async _setupDatabase(mysql) {
         const migrationsRun = this._options.migrationsRun ?? true;
         const baseline = this._options.baseline;
+        const plugin = await this._getPluginContributions();
+        let entities = await this._loader.loadEntities();
+        let migrations = this._loader.loadMigrations();
+        if (plugin.entities.length > 0) {
+            entities = [...new Set([...mixedListToArray(entities), ...plugin.entities])];
+        }
+        if (plugin.migrations.length > 0) {
+            migrations = [...new Set([...mixedListToArray(migrations), ...plugin.migrations])];
+        }
         await DBHelper.init({
             type: 'mysql',
             host: mysql.host,
@@ -53,15 +64,41 @@ export class MariaDBService extends ServiceAbstract {
             username: mysql.username,
             password: mysql.password,
             database: mysql.database,
-            entities: await this._loader.loadEntities(),
-            migrations: this._loader.loadMigrations(),
+            entities: entities,
+            migrations: migrations,
             migrationsRun: baseline ? false : migrationsRun,
             synchronize: this._options.synchronize ?? true,
         });
         if (baseline && migrationsRun) {
             await DBHelper.runMigrations(undefined, baseline);
         }
-        await this._runSetupHooks();
+        await this._runSetupHooks(this._mergeSetupHooks(plugin.setupHooks));
+    }
+    async _getPluginContributions() {
+        const empty = { entities: [], migrations: [], setupHooks: [] };
+        if (!PluginManager.hasInstance()) {
+            return empty;
+        }
+        try {
+            return await new DBEntityProviders().getContributions(this.getServiceName());
+        }
+        catch (err) {
+            Logger.getLogger().warn('MariaDBService::_getPluginContributions: failed to load plugin DB contributions', err);
+            return empty;
+        }
+    }
+    _mergeSetupHooks(pluginHooks) {
+        const hooks = [...this._setupHooks];
+        const ids = new Set(hooks.map((hook) => hook.id));
+        for (const hook of pluginHooks) {
+            if (ids.has(hook.id)) {
+                Logger.getLogger().warn('MariaDBService::_mergeSetupHooks: skipping plugin setup hook "%s" — the id is already used', hook.id);
+                continue;
+            }
+            ids.add(hook.id);
+            hooks.push(hook);
+        }
+        return hooks;
     }
     async start() {
         this._inProcess = true;

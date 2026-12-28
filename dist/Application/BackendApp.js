@@ -1,3 +1,4 @@
+import { ServiceStatus } from 'figtree-schemas';
 import path from 'path';
 import { ACL } from '../ACL/ACL.js';
 import { ACLContributionProviders } from '../ACL/ACLContributionProviders.js';
@@ -10,6 +11,7 @@ import { Args } from '../Env/Args.js';
 import { Logger } from '../Logger/Logger.js';
 import { OnBackendLifecycleEvent } from '../Plugins/OnBackendLifecycleEvent.js';
 import { PluginManager } from '../Plugins/PluginManager.js';
+import { PluginService } from './Services/PluginService.js';
 import { CronJobProviders } from '../Service/CronJobProviders.js';
 import { ServiceManager } from '../Service/ServiceManager.js';
 import { ServiceProviders } from '../Service/ServiceProviders.js';
@@ -80,6 +82,14 @@ export class BackendApp {
         Logger.getLogger();
     }
     async _initServices() {
+    }
+    async _startPluginServices() {
+        for (const service of this._serviceManager.getServicesOf(PluginService)) {
+            const depsReady = service.getServiceDependencies().every((dep) => this._serviceManager.getByName(dep)?.getStatus() === ServiceStatus.Success);
+            if (depsReady) {
+                await this._serviceManager.start(service.getServiceName());
+            }
+        }
     }
     async _initServicesFromPlugins() {
         if (!PluginManager.hasInstance()) {
@@ -169,6 +179,7 @@ export class BackendApp {
         });
         Logger.getLogger().info('Start %s Service ...', Config.getInstance().getAppName());
         await this._initServices();
+        await this._startPluginServices();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();
         await ClusterEvents.start();

@@ -179,6 +179,16 @@ export class ServiceManager implements ClusterPublishable {
     }
 
     /**
+     * Return all registered services that are instances of the given class,
+     * in registration order.
+     * @param {Function} serviceClass
+     * @return {ServiceAbstract[]}
+     */
+    public getServicesOf<T extends ServiceAbstract>(serviceClass: abstract new (...args: any[]) => T): T[] {
+        return this._services.filter((s): s is T => s instanceof serviceClass);
+    }
+
+    /**
      * Return all registered scheduled jobs.
      * @return {ServiceJobAbstract[]}
      */
@@ -321,6 +331,11 @@ export class ServiceManager implements ClusterPublishable {
         let waitingServices: string[] = [];
 
         for await (const service of this._services) {
+            // already started ahead of startAll() (e.g. BackendApp starts the PluginService first)
+            if (service.getStatus() === ServiceStatus.Success) {
+                continue;
+            }
+
             if (service.getServiceDependencies().length === 0 || this._areAllDepsSuccess(service)) {
                 await this._startService(service);
             } else {

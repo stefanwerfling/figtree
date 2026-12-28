@@ -242,6 +242,9 @@ export {bootstrap, BootstrapOptions, BootstrapResult} from './Application/bootst
 export {PluginService} from './Application/Services/PluginService.js';
 export {DBLoaderType, DBLoader} from './Application/Services/MariaDBService/DBLoader.js';
 export {DBSetupHook} from './Application/Services/MariaDBService/DBSetupHook.js';
+export {DBEntityProviderType, DEFAULT_DB_ENTITY_TARGET} from './Application/Services/MariaDBService/DBEntityProviderType.js';
+export {IDBEntityProvider, DBEntityItem, DBMigrationItem} from './Application/Services/MariaDBService/IDBEntityProvider.js';
+export {DBEntityProviders, DBEntityContributions, mixedListToArray} from './Application/Services/MariaDBService/DBEntityProviders.js';
 export {MariaDBServiceOptions, MariaDBService} from './Application/Services/MariaDBService.js';
 export {DBBatchWriteService} from './Application/Services/DBBatchWriteService.js';
 export {InfluxDBService} from './Application/Services/InfluxDBService.js';

@@ -1,4 +1,4 @@
-import {ConfigOptions, DefaultArgs} from 'figtree-schemas';
+import {ConfigOptions, DefaultArgs, ServiceStatus} from 'figtree-schemas';
 import path from 'path';
 import {Schema} from 'vts';
 import {ACL} from '../ACL/ACL.js';
@@ -12,6 +12,7 @@ import {Args} from '../Env/Args.js';
 import {Logger} from '../Logger/Logger.js';
 import {OnBackendLifecycleEvent} from '../Plugins/OnBackendLifecycleEvent.js';
 import {PluginManager} from '../Plugins/PluginManager.js';
+import {PluginService} from './Services/PluginService.js';
 import {CronJobProviders} from '../Service/CronJobProviders.js';
 import {ServiceManager} from '../Service/ServiceManager.js';
 import {ServiceProviders} from '../Service/ServiceProviders.js';
@@ -159,6 +160,34 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
     }
 
     /**
+     * Start every registered `PluginService` before the plugin providers are
+     * collected. Plugins register their providers in `onEnable()`, which runs
+     * inside `PluginService.start()`; without this step
+     * `_initServicesFromPlugins()` / `_initACLFromPlugins()` would run before
+     * any plugin is loaded and find no providers. `ServiceManager.startAll()`
+     * skips services that are already started.
+     *
+     * A `PluginService` with dependencies that are not started yet is left to
+     * `startAll()`. A failing Critical `PluginService` aborts the start, as it
+     * would inside `startAll()`.
+     * @protected
+     */
+    protected async _startPluginServices(): Promise<void> {
+        // sequential by design — plugin services start in registration order, like in startAll()
+        /* eslint-disable no-await-in-loop */
+        for (const service of this._serviceManager.getServicesOf(PluginService)) {
+            const depsReady = service.getServiceDependencies().every(
+                (dep) => this._serviceManager.getByName(dep)?.getStatus() === ServiceStatus.Success
+            );
+
+            if (depsReady) {
+                await this._serviceManager.start(service.getServiceName());
+            }
+        }
+        /* eslint-enable no-await-in-loop */
+    }
+
+    /**
      * Register services contributed by plugins via `IServiceProvider` and cron
      * jobs contributed via `ICronJobProvider`.
      *
@@ -300,6 +329,7 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
 
         Logger.getLogger().info('Start %s Service ...', Config.getInstance().getAppName());
         await this._initServices();
+        await this._startPluginServices();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();
 

@@ -35,6 +35,9 @@ export class ServiceManager {
     getByName(name) {
         return this._services.find(s => s.getServiceName() === name) || null;
     }
+    getServicesOf(serviceClass) {
+        return this._services.filter((s) => s instanceof serviceClass);
+    }
     getJobs() {
         return this._services.filter((s) => s instanceof ServiceJobAbstract);
     }
@@ -123,6 +126,9 @@ export class ServiceManager {
         }
         let waitingServices = [];
         for await (const service of this._services) {
+            if (service.getStatus() === ServiceStatus.Success) {
+                continue;
+            }
             if (service.getServiceDependencies().length === 0 || this._areAllDepsSuccess(service)) {
                 await this._startService(service);
             }

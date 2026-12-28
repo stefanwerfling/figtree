@@ -1,4 +1,5 @@
 import { ConfigDbOptionsMySql, ServiceImportance } from 'figtree-schemas';
+import { DBEntityContributions } from './MariaDBService/DBEntityProviders.js';
 import { DBLoaderType } from './MariaDBService/DBLoader.js';
 import { ServiceAbstract } from '../../Service/ServiceAbstract.js';
 import { DBSetupHook } from './MariaDBService/DBSetupHook.js';
@@ -23,8 +24,10 @@ export declare class MariaDBService extends ServiceAbstract {
     protected _options: MariaDBServiceOptions;
     constructor(loader: DBLoaderType, serviceName?: string, serviceDependencies?: string[], options?: MariaDBServiceOptions, setupHooks?: DBSetupHook[]);
     registerSetupHook(hook: DBSetupHook): void;
-    protected _runSetupHooks(): Promise<void>;
+    protected _runSetupHooks(hooks?: DBSetupHook[]): Promise<void>;
     protected _setupDatabase(mysql: ConfigDbOptionsMySql): Promise<void>;
+    protected _getPluginContributions(): Promise<DBEntityContributions>;
+    protected _mergeSetupHooks(pluginHooks: DBSetupHook[]): DBSetupHook[];
     start(): Promise<void>;
     healthCheck(): Promise<boolean>;
     stop(): Promise<void>;

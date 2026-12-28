@@ -27,6 +27,7 @@ export declare class ServiceManager implements ClusterPublishable {
     constructor(options?: ServiceManagerOptions);
     add(service: ServiceAbstract, roles?: string[]): void;
     getByName(name: string): ServiceAbstract | null;
+    getServicesOf<T extends ServiceAbstract>(serviceClass: abstract new (...args: any[]) => T): T[];
     getJobs(): ServiceJobAbstract[];
     getInfoList(): ServiceInfoEntry[];
     protected _startService(service: ServiceAbstract): Promise<void>;
