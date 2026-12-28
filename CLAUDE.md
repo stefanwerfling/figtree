@@ -113,6 +113,7 @@ npm run clean        # Remove dist directory
 npm test             # Run all tests once (vitest run)
 npm run test:watch   # Run tests in watch mode
 npm run test:redis   # Redis integration tests against a throw-away Docker container (redis:7-alpine, 127.0.0.1:6390, DB 15)
+npm run test:mariadb # MariaDB integration tests against a throw-away Docker container (mariadb:11.8, 127.0.0.1:3390, DB figtree_test)
 
 npm run lint         # ESLint 10, flat config (eslint.config.js)
 npm run lint -- --fix
@@ -144,11 +145,15 @@ tests/
     Routes/          # DefaultRoute + BruteForceProtection via supertest
     Server/          # shared session / rate limit across two "workers" (IPCSharedStore)
     Redis/           # real Redis: RedisSharedStore, RedisLease, ClusterLeader, shared HTTP state
+    MariaDb/         # real MariaDB: default migrations, entities, repositories on typeorm + mysql2
   helpers/
     redis.ts         # SKIP_REDIS, RedisTestEnv (per-file namespace + teardown), waitFor
+    mariadb.ts       # SKIP_MARIADB, mariaDbTestOptions() from FIGTREE_TEST_MARIADB_URL
 ```
 
 - Redis tests are skipped unless `FIGTREE_TEST_REDIS_URL` is set (e.g. `redis://127.0.0.1:6390/15`); `npm run test:redis` sets it and manages the container. Each test file uses its own `ft-test-*` namespace and cleans up.
+- MariaDB tests are skipped unless `FIGTREE_TEST_MARIADB_URL` is set (e.g. `mysql://root:figtree@127.0.0.1:3390/figtree_test`); they DROP and re-create that database. `npm run test:mariadb` sets it and manages the container.
+- `vitest.config.ts` sets Oxc to legacy decorators + metadata: `tests/` is outside `tsconfig.json`, so decorators declared in test files would otherwise compile as TC39 decorators and break TypeORM.
 
 - Unit tests run without a database or network.
 - Integration route tests spin up a minimal Express app in `beforeAll` with `express-session` middleware — required because `DefaultRoute` accesses `req.session.id` in its catch block.

@@ -71,9 +71,9 @@
     "mysql2": "^3.25.0",
     "node-schedule": "^2.1.1",
     "rbac-simple": "git+https://github.com/OpenSourcePKG/rbac-simple.git",
-    "redis": "^5.12.5",
+    "redis": "^6.4.0",
     "swagger-ui-express": "^5.0.1",
-    "typeorm": "0.3.31",
+    "typeorm": "^1.1.4",
     "vite": "^8.4.6",
     "vts": "git+https://github.com/OpenSourcePKG/vts.git#9b4ed6ac16df11e6154149fdc0095094d64beee1",
     "winston": "^3.13.0",
@@ -115,7 +115,8 @@
     "lint": "eslint 'src/**/*.ts' 'tests/**/*.ts'",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:redis": "bash scripts/test-redis.sh"
+    "test:redis": "bash scripts/test-redis.sh",
+    "test:mariadb": "bash scripts/test-mariadb.sh"
   },
   "type": "module",
   "types": "dist/index.d.ts",

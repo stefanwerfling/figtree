@@ -33,6 +33,18 @@ jobs:
           --health-interval 2s
           --health-timeout 2s
           --health-retries 15
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: figtree
+          MARIADB_DATABASE: figtree_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
 
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +77,8 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Test (incl. Redis integration)
+      - name: Test (incl. Redis + MariaDB integration)
         run: npm test
         env:
           FIGTREE_TEST_REDIS_URL: redis://127.0.0.1:6379/15
+          FIGTREE_TEST_MARIADB_URL: mysql://root:figtree@127.0.0.1:3306/figtree_test

@@ -1,0 +1,137 @@
+/* eslint-disable max-classes-per-file */
+import {createConnection} from 'mysql2/promise';
+import {Column, Entity} from 'typeorm';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
+import {DBBaseEntityId} from '../../../src/Db/MariaDb/DBBaseEntityId.js';
+import {DBHelper} from '../../../src/Db/MariaDb/DBHelper.js';
+import {DBRepository} from '../../../src/Db/MariaDb/DBRepository.js';
+import {DbSetupState} from '../../../src/Db/MariaDb/Defaults/Entities/DbSetupState.js';
+import {HttpSession} from '../../../src/Db/MariaDb/Defaults/Entities/HttpSession.js';
+import {CreateTableDbSetupState0000000000001} from '../../../src/Db/MariaDb/Defaults/Migrations/DbSetupState/1-C.js';
+import {CreateTableHttpSession0000000000002} from '../../../src/Db/MariaDb/Defaults/Migrations/HttpSession/1-C.js';
+import {DbSetupStateRepository} from '../../../src/Db/MariaDb/Defaults/Repository/DbSetupStateRepository.js';
+import {HttpSessionRepository} from '../../../src/Db/MariaDb/Defaults/Repository/HttpSessionRepository.js';
+import {BoolTransformer} from '../../../src/Db/MariaDb/Transformers/BoolTransformer.js';
+import {mariaDbTestOptions, SKIP_MARIADB} from '../../helpers/mariadb.js';
+
+/**
+ * Entity on the id base class with a value transformer
+ */
+@Entity({name: 'ft_test_item'})
+class TestItem extends DBBaseEntityId {
+
+    @Column({type: 'varchar', length: 64})
+    public name!: string;
+
+    @Column({type: 'tinyint', transformer: new BoolTransformer(), default: 0})
+    public active!: boolean;
+
+}
+
+class TestItemRepository extends DBRepository<TestItem> {
+
+    public static REGISTER_NAME = 'ft_test_item';
+
+    public static getInstance(): TestItemRepository {
+        return super.getSingleInstance(TestItem);
+    }
+
+}
+
+/**
+ * Real MariaDB: the default entities, migrations and repositories of figtree
+ * on the installed typeorm / mysql2.
+ */
+describe.skipIf(SKIP_MARIADB)('MariaDB (typeorm + mysql2)', () => {
+
+    beforeAll(async() => {
+        const options = mariaDbTestOptions();
+        const conn = await createConnection({host: options.host, port: options.port, user: options.username, password: options.password});
+        await conn.query(`DROP DATABASE IF EXISTS \`${options.database}\``);
+        await conn.query(`CREATE DATABASE \`${options.database}\``);
+        await conn.end();
+
+        // migrations build the default tables, synchronize adds the test entity
+        await DBHelper.init({
+            ...mariaDbTestOptions(),
+            entities: [HttpSession, DbSetupState, TestItem],
+            migrations: [CreateTableDbSetupState0000000000001, CreateTableHttpSession0000000000002],
+            migrationsRun: true,
+            synchronize: false
+        });
+
+        const dataSource = await DBHelper.getDataSource();
+        await dataSource.getRepository(TestItem).query('CREATE TABLE `ft_test_item` (`id` int NOT NULL AUTO_INCREMENT, `name` varchar(64) NOT NULL, `active` tinyint NOT NULL DEFAULT 0, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+    }, 60_000);
+
+    afterAll(async() => {
+        await DBHelper.closeAllSources();
+    });
+
+    it('runs both migrations exactly once', async() => {
+        const dataSource = await DBHelper.getDataSource();
+        const rows = await dataSource.query('SELECT `name` FROM `migrations` ORDER BY `timestamp`');
+
+        expect(rows.map((r: {name: string;}) => r.name)).toEqual(['CreateTableDbSetupState0000000000001', 'CreateTableHttpSession0000000000002']);
+    });
+
+    it('HttpSessionRepository: write, find valid, extend, expire, remove by user', async() => {
+        const repo = HttpSessionRepository.getInstance();
+        const user = '11111111-1111-1111-1111-111111111111';
+
+        await repo.write('sid-a', user, '{"a":1}', 1_000);
+        await repo.write('sid-b', user, '{"b":1}', 5_000);
+
+        expect((await repo.findValid('sid-a', 500))?.data).toBe('{"a":1}');
+        expect(await repo.findValid('sid-a', 1_000)).toBeNull();
+
+        await repo.extend('sid-a', 9_000);
+        expect((await repo.findValid('sid-a', 1_000))?.expires_at).toBe(9_000);
+
+        expect(await repo.removeExpired(6_000)).toBe(1);
+        expect(await repo.removeByUser(user)).toBe(1);
+        expect(await repo.findValid('sid-a', 0)).toBeNull();
+    });
+
+    it('DbSetupStateRepository: mark, list, remove', async() => {
+        const repo = DbSetupStateRepository.getInstance();
+
+        await repo.markApplied('seed-1');
+        expect(await repo.isApplied('seed-1')).toBe(true);
+        expect(await repo.getAllApplied()).toContain('seed-1');
+
+        await repo.removeApplied('seed-1');
+        expect(await repo.isApplied('seed-1')).toBe(false);
+    });
+
+    it('DBRepository with a value transformer: save, findOne, count, remove', async() => {
+        const repo = TestItemRepository.getInstance();
+        const saved = await repo.save(await repo.createEntity({name: 'a\'b"c\\d', active: true}));
+
+        const found = await repo.findOne(saved.id);
+        expect(found?.name).toBe('a\'b"c\\d');
+        expect(found?.active).toBe(true);
+        expect(await repo.countAll()).toBe(1);
+
+        await repo.remove(saved.id);
+        expect(await repo.findOne(saved.id)).toBeNull();
+    });
+
+    it('rejects an undefined where value instead of matching any row', async() => {
+        const repo = TestItemRepository.getInstance();
+        await repo.save(await repo.createEntity({name: 'x', active: false}));
+
+        await expect(repo.findOne(undefined as unknown as number)).rejects.toThrow();
+    });
+
+    it('keeps a named second source apart from the default one', async() => {
+        await DBHelper.init({...mariaDbTestOptions(), entities: [TestItem]}, true, 'second');
+
+        const second = await DBHelper.getDataSource('second');
+        const first = await DBHelper.getDataSource();
+
+        expect(second).not.toBe(first);
+        expect(second.isInitialized).toBe(true);
+    });
+
+});

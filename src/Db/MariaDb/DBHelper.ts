@@ -32,15 +32,12 @@ export class DBHelper {
      * init the database connection
      * @param {DataSourceOptions} options
      * @param {boolean} useHistory
+     * @param {string} sourceName name of the source (typeorm 1.x has no `DataSourceOptions.name` anymore)
      */
-    public static async init(options: DataSourceOptions, useHistory: boolean = true): Promise<void> {
+    public static async init(options: DataSourceOptions, useHistory: boolean = true, sourceName: string = 'default'): Promise<void> {
         this._useHistory = useHistory;
 
-        let name = 'default';
-
-        if (options.name) {
-            name = options.name;
-        }
+        const name = sourceName;
 
         DBHelper._options.set(name, options);
 

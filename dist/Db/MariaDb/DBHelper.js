@@ -3,12 +3,9 @@ export class DBHelper {
     static _sources = new Map();
     static _options = new Map();
     static _useHistory = true;
-    static async init(options, useHistory = true) {
+    static async init(options, useHistory = true, sourceName = 'default') {
         this._useHistory = useHistory;
-        let name = 'default';
-        if (options.name) {
-            name = options.name;
-        }
+        const name = sourceName;
         DBHelper._options.set(name, options);
         const previous = DBHelper._sources.get(name);
         const dataSource = new DataSource(options);
