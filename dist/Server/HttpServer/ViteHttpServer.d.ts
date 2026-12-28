@@ -11,5 +11,7 @@ export declare class ViteHttpServer extends HttpServer {
     constructor(serverInit: ViteHttpServerOptions);
     protected _initVite(): Promise<void>;
     protected _initExpressUseVite(): void;
+    protected static _acceptsHtml(accept: string | undefined): boolean;
+    stopVite(): Promise<void>;
     setup(): Promise<void>;
 }

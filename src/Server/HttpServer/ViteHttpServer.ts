@@ -58,14 +58,18 @@ export class ViteHttpServer extends HttpServer {
 
         const { createServer } = await import('vite');
 
+        // appType 'custom': Vite serves modules/assets/HMR only. With 'spa' Vite
+        // adds its own HTML fallback and a final 404 handler, so no request ever
+        // reached the FigTree routes. The SPA fallback is _initExpressUseVite().
         this._vite = await createServer({
+            root: this._vitePublicDir,
             server: {
                 middlewareMode: true,
                 hmr: {
                     server: this._server
                 }
             },
-            appType: 'spa'
+            appType: 'custom'
         });
 
         this._express.use(this._vite.middlewares);
@@ -84,28 +88,46 @@ export class ViteHttpServer extends HttpServer {
             throw new Error('Vite isnt init!');
         }
 
-        if (this._vite) {
-            this._express.use(async(
-                req,
-                res,
-                next
-            ) => {
-                if (this._vite) {
-                    try {
-                        const html = await this._vite.transformIndexHtml(
-                            req.originalUrl,
-                            await FileHelper.fileRead(path.join(this._vitePublicDir, this._viteIndexFile))
-                        );
+        const vite = this._vite;
+        const indexFile = path.join(this._vitePublicDir, this._viteIndexFile);
 
-                        res.status(200).set('Content-Type', 'text/html').end(html);
-                    } catch (e) {
-                        this._vite.ssrFixStacktrace(e as Error);
-                        next(e);
-                    }
-                } else {
-                    next();
-                }
-            });
+        // SPA fallback: registered after the routes and publicDir, so it only
+        // answers what nothing else handled — and only page navigations.
+        this._express.use(async(req, res, next) => {
+            if ((req.method !== 'GET' && req.method !== 'HEAD') || !ViteHttpServer._acceptsHtml(req.headers.accept)) {
+                next();
+                return;
+            }
+
+            try {
+                const html = await vite.transformIndexHtml(req.originalUrl, await FileHelper.fileRead(indexFile));
+                res.status(200).set('Content-Type', 'text/html').end(html);
+            } catch (e) {
+                vite.ssrFixStacktrace(e as Error);
+                next(e);
+            }
+        });
+    }
+
+    /**
+     * Does the Accept header allow an HTML answer (same rule as Vite's own HTML fallback)?
+     * @param {string|undefined} accept
+     * @return {boolean}
+     * @protected
+     */
+    protected static _acceptsHtml(accept: string | undefined): boolean {
+        return accept === undefined || accept.includes('text/html') || accept.includes('*/*');
+    }
+
+    /**
+     * Stop the Vite dev server (file watcher, HMR). Call it on shutdown
+     * together with `close()`.
+     */
+    public async stopVite(): Promise<void> {
+        if (this._vite) {
+            const vite = this._vite;
+            this._vite = undefined;
+            await vite.close();
         }
     }
 
@@ -125,8 +147,9 @@ export class ViteHttpServer extends HttpServer {
 
         this._initSession();
         this._initExpressUsePre();
-        this._initExpressUseVite();
+        await this._initExpressUsePlugins();
         this._initExpressUseMain();
+        this._initExpressUseVite();
         this._initExpressUseAfter();
     }
 

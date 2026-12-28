@@ -20,13 +20,14 @@ export class ViteHttpServer extends HttpServer {
         }
         const { createServer } = await import('vite');
         this._vite = await createServer({
+            root: this._vitePublicDir,
             server: {
                 middlewareMode: true,
                 hmr: {
                     server: this._server
                 }
             },
-            appType: 'spa'
+            appType: 'custom'
         });
         this._express.use(this._vite.middlewares);
     }
@@ -37,22 +38,31 @@ export class ViteHttpServer extends HttpServer {
         if (this._vite === undefined) {
             throw new Error('Vite isnt init!');
         }
+        const vite = this._vite;
+        const indexFile = path.join(this._vitePublicDir, this._viteIndexFile);
+        this._express.use(async (req, res, next) => {
+            if ((req.method !== 'GET' && req.method !== 'HEAD') || !ViteHttpServer._acceptsHtml(req.headers.accept)) {
+                next();
+                return;
+            }
+            try {
+                const html = await vite.transformIndexHtml(req.originalUrl, await FileHelper.fileRead(indexFile));
+                res.status(200).set('Content-Type', 'text/html').end(html);
+            }
+            catch (e) {
+                vite.ssrFixStacktrace(e);
+                next(e);
+            }
+        });
+    }
+    static _acceptsHtml(accept) {
+        return accept === undefined || accept.includes('text/html') || accept.includes('*/*');
+    }
+    async stopVite() {
         if (this._vite) {
-            this._express.use(async (req, res, next) => {
-                if (this._vite) {
-                    try {
-                        const html = await this._vite.transformIndexHtml(req.originalUrl, await FileHelper.fileRead(path.join(this._vitePublicDir, this._viteIndexFile)));
-                        res.status(200).set('Content-Type', 'text/html').end(html);
-                    }
-                    catch (e) {
-                        this._vite.ssrFixStacktrace(e);
-                        next(e);
-                    }
-                }
-                else {
-                    next();
-                }
-            });
+            const vite = this._vite;
+            this._vite = undefined;
+            await vite.close();
         }
     }
     async setup() {
@@ -61,8 +71,9 @@ export class ViteHttpServer extends HttpServer {
         await this._initVite();
         this._initSession();
         this._initExpressUsePre();
-        this._initExpressUseVite();
+        await this._initExpressUsePlugins();
         this._initExpressUseMain();
+        this._initExpressUseVite();
         this._initExpressUseAfter();
     }
 }
