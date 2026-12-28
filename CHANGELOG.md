@@ -90,6 +90,8 @@ All notable changes to this project are documented in this file.
 - Removed the peer dependency `uuid` (and `@types/uuid`): the fallback session secret (when `httpserver.session.secret` is not configured) now uses `crypto.randomBytes(32)` — 256 random bits instead of a 122-bit UUID v4. Still random per process, as before.
 - Dev: `@typescript-eslint` 8.77 → 8.79 (in range).
 - **Breaking (peer):** `redis` 4 → 5 (`^5.12.5`). `RedisClient` keeps its API; inside it `scanIterator` now handles key batches, `TIME` is read from the `[seconds, microseconds]` reply, and `disconnect()` calls `destroy()` (the v5 name of v4's `disconnect`). Code that uses `RedisClient.getClient()` directly must follow the [v4 → v5 guide](https://github.com/redis/node-redis/blob/master/docs/v4-to-v5.md). redis 6 needs typeorm 1.x (typeorm 0.3 allows redis ≤ 5) and follows with that update.
+- **Breaking (peer):** `express-rate-limit` 7 → 8 (`^8.7.6`). IPv6 clients are now counted per /56 subnet (upstream default), so rotating addresses inside one allocation no longer resets the limit; IPv4 is still per address. Brings the 8.x security fixes (GHSA-46wh-pxpv-q5gq, GHSA-j3cq-92fq-qg5f, GHSA-cppf-2hm6-mrvm). `SharedStoreRateLimitStore` needs no change.
+- **Breaking (peer):** `helmet` 8 → 9 (`^9.0.0`, needs Node 22+). The response headers with figtree's CSP are byte-identical to helmet 8 (compared). Custom `_getCspDirectives()` overrides must return strings / arrays / Sets (no other iterables).
 
 ## [1.1.0] - 2026-06-10
 
