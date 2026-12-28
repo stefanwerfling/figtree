@@ -8,6 +8,7 @@ import { ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
 import { ClusterRegistry } from '../Cluster/ClusterRegistry.js';
 import { Config } from '../Config/Config.js';
 import { ConfigBackend } from '../Config/ConfigBackend.js';
+import { ConfigSchemaProviders } from '../Config/ConfigSchemaProviders.js';
 import { Args } from '../Env/Args.js';
 import { Logger } from '../Logger/Logger.js';
 import { LoggerTransportProviders } from '../Logger/LoggerTransportProviders.js';
@@ -92,6 +93,40 @@ export class BackendApp {
             if (depsReady) {
                 await this._serviceManager.start(service.getServiceName());
             }
+        }
+    }
+    async _validatePluginConfigs() {
+        if (!PluginManager.hasInstance()) {
+            return;
+        }
+        const config = this._getConfigInstance();
+        const providers = await new ConfigSchemaProviders().getProviders();
+        const failures = [];
+        const claimed = new Set();
+        for (const provider of providers) {
+            const key = provider.getConfigKey();
+            claimed.add(key);
+            if (config.getPluginConfig(key) === undefined) {
+                if (provider.isConfigRequired?.() ?? false) {
+                    failures.push(`plugin_config.${key}: missing (required by plugin "${provider.getName()}")`);
+                }
+                continue;
+            }
+            const errors = [];
+            if (!config.validatePluginConfig(key, provider.getConfigSchema(), errors)) {
+                failures.push(`plugin_config.${key} (plugin "${provider.getName()}"): ${JSON.stringify(errors)}`);
+            }
+        }
+        for (const key of config.getPluginConfigKeys()) {
+            if (!claimed.has(key)) {
+                Logger.getLogger().warn('BackendApp::_validatePluginConfigs: plugin_config.%s is not used by any loaded plugin', key);
+            }
+        }
+        if (failures.length > 0) {
+            for (const failure of failures) {
+                Logger.getLogger().error('BackendApp::_validatePluginConfigs: invalid plugin config: %s', failure);
+            }
+            throw new Error(`Invalid plugin config: ${failures.join('; ')}`);
         }
     }
     async _initLoggerFromPlugins() {
@@ -242,6 +277,7 @@ export class BackendApp {
         Logger.getLogger().info('Start %s Service ...', Config.getInstance().getAppName());
         await this._initServices();
         await this._startPluginServices();
+        await this._validatePluginConfigs();
         await this._initLoggerFromPlugins();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();

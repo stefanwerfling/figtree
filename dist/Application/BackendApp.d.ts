@@ -18,6 +18,7 @@ export declare abstract class BackendApp<A extends DefaultArgs, _C extends Confi
     protected _initLogger(): void;
     protected _initServices(): Promise<void>;
     protected _startPluginServices(): Promise<void>;
+    protected _validatePluginConfigs(): Promise<void>;
     protected _initLoggerFromPlugins(): Promise<void>;
     protected _registerClusterPublishablesFromPlugins(registry: ClusterRegistry): Promise<void>;
     protected _closePluginLoggerTransports(): void;

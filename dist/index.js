@@ -136,4 +136,6 @@ export { LoggerTransportProviderType } from './Logger/LoggerTransportProviderTyp
 export { LoggerTransportProviders } from './Logger/LoggerTransportProviders.js';
 export { ClusterPublishableProviderType } from './Cluster/ClusterPublishableProviderType.js';
 export { ClusterPublishableProviders } from './Cluster/ClusterPublishableProviders.js';
+export { ConfigSchemaProviderType } from './Config/ConfigSchemaProviderType.js';
+export { ConfigSchemaProviders } from './Config/ConfigSchemaProviders.js';
 //# sourceMappingURL=index.js.map

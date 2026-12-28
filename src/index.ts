@@ -278,3 +278,6 @@ export {LoggerTransportProviders} from './Logger/LoggerTransportProviders.js';
 export {ClusterPublishableProviderType} from './Cluster/ClusterPublishableProviderType.js';
 export {IClusterPublishableProvider} from './Cluster/IClusterPublishableProvider.js';
 export {ClusterPublishableProviders} from './Cluster/ClusterPublishableProviders.js';
+export {ConfigSchemaProviderType} from './Config/ConfigSchemaProviderType.js';
+export {IConfigSchemaProvider} from './Config/IConfigSchemaProvider.js';
+export {ConfigSchemaProviders} from './Config/ConfigSchemaProviders.js';

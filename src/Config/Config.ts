@@ -1,7 +1,7 @@
 import {ConfigOptions, SchemaConfigOptions} from 'figtree-schemas';
 import path from 'path';
 import dotenv from 'dotenv';
-import {ObjectSchema, SchemaErrors} from 'vts';
+import {ObjectSchema, Schema, SchemaErrors} from 'vts';
 import {FileHelper} from '../Utils/FileHelper.js';
 
 /**
@@ -15,6 +15,16 @@ export class Config<T extends ConfigOptions = ConfigOptions> {
      */
     public static readonly DEFAULT_CONFIG_FILE = 'config.json';
     public static readonly DEFAULT_DIR = path.join('/', 'var', 'lib');
+
+    /**
+     * Top-level config key that holds the plugin sections
+     * (`{"plugin_config": {"<key>": {...}}}`). It is taken out before the host
+     * schema validates the file, so host schemas do not need to know it; each
+     * section is validated against the plugin's schema once the plugins are
+     * loaded (see `IConfigSchemaProvider`). A host schema that declares the key
+     * itself keeps validating it.
+     */
+    public static readonly PLUGIN_CONFIG_KEY = 'plugin_config';
 
     /**
      * instance
@@ -57,6 +67,12 @@ export class Config<T extends ConfigOptions = ConfigOptions> {
      * @private
      */
     protected _config: T | null = null;
+
+    /**
+     * Plugin config sections by key (unvalidated until BackendApp checks them)
+     * @protected
+     */
+    protected _pluginConfig: Record<string, unknown> = {};
 
     /**
      * constructor
@@ -153,6 +169,10 @@ export class Config<T extends ConfigOptions = ConfigOptions> {
                 const fileConfig = JSON.parse(rawdata);
                 const errors: SchemaErrors = [];
 
+                if (!this._extractPluginConfig(fileConfig)) {
+                    return null;
+                }
+
                 if (this._schema instanceof ObjectSchema) {
                     if (!this._schema.validate(fileConfig, errors)) {
                         console.error('Config::load: Config file error:');
@@ -188,6 +208,69 @@ export class Config<T extends ConfigOptions = ConfigOptions> {
         }
 
         return config;
+    }
+
+    /**
+     * Take the plugin sections out of the parsed config file. Removes the key
+     * from `fileConfig` unless the host schema declares it.
+     * @param {unknown} fileConfig
+     * @return {boolean} false when the plugin config is not an object
+     * @protected
+     */
+    protected _extractPluginConfig(fileConfig: unknown): boolean {
+        this._pluginConfig = {};
+
+        if (fileConfig === null || typeof fileConfig !== 'object' || !(Config.PLUGIN_CONFIG_KEY in fileConfig)) {
+            return true;
+        }
+
+        const record = fileConfig as Record<string, unknown>;
+        const section = record[Config.PLUGIN_CONFIG_KEY];
+
+        if (section === null || typeof section !== 'object' || Array.isArray(section)) {
+            console.error(`Config::load: "${Config.PLUGIN_CONFIG_KEY}" must be an object with one entry per plugin`);
+            return false;
+        }
+
+        this._pluginConfig = {...section as Record<string, unknown>};
+
+        const hostDeclaresKey = this._schema instanceof ObjectSchema && Config.PLUGIN_CONFIG_KEY in this._schema._schemaItems;
+
+        if (!hostDeclaresKey) {
+            delete record[Config.PLUGIN_CONFIG_KEY];
+        }
+
+        return true;
+    }
+
+    /**
+     * Return the config section of a plugin (`plugin_config.<key>`).
+     * `BackendApp` validates it against the plugin's schema right after the
+     * plugins are loaded; before that the value is unvalidated.
+     * @param {string} key
+     * @return {C|undefined}
+     */
+    public getPluginConfig<C = unknown>(key: string): C | undefined {
+        return this._pluginConfig[key] as C | undefined;
+    }
+
+    /**
+     * Keys of all plugin config sections in the loaded file
+     * @return {string[]}
+     */
+    public getPluginConfigKeys(): string[] {
+        return Object.keys(this._pluginConfig);
+    }
+
+    /**
+     * Validate a plugin config section against a schema
+     * @param {string} key
+     * @param {Schema} schema
+     * @param {SchemaErrors} errors
+     * @return {boolean}
+     */
+    public validatePluginConfig(key: string, schema: Schema<unknown>, errors: SchemaErrors): boolean {
+        return schema.validate(this._pluginConfig[key], errors);
     }
 
     /**

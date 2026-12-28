@@ -6,6 +6,7 @@ import { FileHelper } from '../Utils/FileHelper.js';
 export class Config {
     static DEFAULT_CONFIG_FILE = 'config.json';
     static DEFAULT_DIR = path.join('/', 'var', 'lib');
+    static PLUGIN_CONFIG_KEY = 'plugin_config';
     static _instance;
     static getInstance() {
         if (!Config._instance) {
@@ -17,6 +18,7 @@ export class Config {
     _appName = null;
     _appTitle = '';
     _config = null;
+    _pluginConfig = {};
     constructor(schema) {
         this._schema = schema;
     }
@@ -60,6 +62,9 @@ export class Config {
                 console.log(`Config::load: Load json-file: ${configFile}`);
                 const fileConfig = JSON.parse(rawdata);
                 const errors = [];
+                if (!this._extractPluginConfig(fileConfig)) {
+                    return null;
+                }
                 if (this._schema instanceof ObjectSchema) {
                     if (!this._schema.validate(fileConfig, errors)) {
                         console.error('Config::load: Config file error:');
@@ -86,6 +91,33 @@ export class Config {
             this.set(config);
         }
         return config;
+    }
+    _extractPluginConfig(fileConfig) {
+        this._pluginConfig = {};
+        if (fileConfig === null || typeof fileConfig !== 'object' || !(Config.PLUGIN_CONFIG_KEY in fileConfig)) {
+            return true;
+        }
+        const record = fileConfig;
+        const section = record[Config.PLUGIN_CONFIG_KEY];
+        if (section === null || typeof section !== 'object' || Array.isArray(section)) {
+            console.error(`Config::load: "${Config.PLUGIN_CONFIG_KEY}" must be an object with one entry per plugin`);
+            return false;
+        }
+        this._pluginConfig = { ...section };
+        const hostDeclaresKey = this._schema instanceof ObjectSchema && Config.PLUGIN_CONFIG_KEY in this._schema._schemaItems;
+        if (!hostDeclaresKey) {
+            delete record[Config.PLUGIN_CONFIG_KEY];
+        }
+        return true;
+    }
+    getPluginConfig(key) {
+        return this._pluginConfig[key];
+    }
+    getPluginConfigKeys() {
+        return Object.keys(this._pluginConfig);
+    }
+    validatePluginConfig(key, schema, errors) {
+        return schema.validate(this._pluginConfig[key], errors);
     }
     _loadEnv(config) {
         return config;

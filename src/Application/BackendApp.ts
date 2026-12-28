@@ -1,6 +1,6 @@
 import {ConfigOptions, DefaultArgs, ServiceStatus} from 'figtree-schemas';
 import path from 'path';
-import {Schema} from 'vts';
+import {Schema, SchemaErrors} from 'vts';
 import {ACL} from '../ACL/ACL.js';
 import {ACLContributionProviders} from '../ACL/ACLContributionProviders.js';
 import {ClusterEvents} from '../Cluster/ClusterEvents.js';
@@ -9,6 +9,7 @@ import {ClusterJobCoordinator} from '../Cluster/ClusterJobCoordinator.js';
 import {ClusterRegistry} from '../Cluster/ClusterRegistry.js';
 import {Config} from '../Config/Config.js';
 import {ConfigBackend} from '../Config/ConfigBackend.js';
+import {ConfigSchemaProviders} from '../Config/ConfigSchemaProviders.js';
 import {Args} from '../Env/Args.js';
 import {Logger} from '../Logger/Logger.js';
 import {LoggerTransportProviders} from '../Logger/LoggerTransportProviders.js';
@@ -194,6 +195,60 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
             }
         }
         /* eslint-enable no-await-in-loop */
+    }
+
+    /**
+     * Validate the `plugin_config` sections against the schemas the plugins
+     * provide via `IConfigSchemaProvider`. Runs right after the plugins are
+     * loaded, before plugin services, routes and cron jobs start. An invalid or
+     * missing required section aborts the start (like an invalid host config);
+     * a section no plugin claims is only reported. A no-op without a plugin
+     * manager.
+     * @throws {Error}
+     * @protected
+     */
+    protected async _validatePluginConfigs(): Promise<void> {
+        if (!PluginManager.hasInstance()) {
+            return;
+        }
+
+        const config = this._getConfigInstance();
+        const providers = await new ConfigSchemaProviders().getProviders();
+        const failures: string[] = [];
+        const claimed = new Set<string>();
+
+        for (const provider of providers) {
+            const key = provider.getConfigKey();
+            claimed.add(key);
+
+            if (config.getPluginConfig(key) === undefined) {
+                if (provider.isConfigRequired?.() ?? false) {
+                    failures.push(`plugin_config.${key}: missing (required by plugin "${provider.getName()}")`);
+                }
+
+                continue;
+            }
+
+            const errors: SchemaErrors = [];
+
+            if (!config.validatePluginConfig(key, provider.getConfigSchema(), errors)) {
+                failures.push(`plugin_config.${key} (plugin "${provider.getName()}"): ${JSON.stringify(errors)}`);
+            }
+        }
+
+        for (const key of config.getPluginConfigKeys()) {
+            if (!claimed.has(key)) {
+                Logger.getLogger().warn('BackendApp::_validatePluginConfigs: plugin_config.%s is not used by any loaded plugin', key);
+            }
+        }
+
+        if (failures.length > 0) {
+            for (const failure of failures) {
+                Logger.getLogger().error('BackendApp::_validatePluginConfigs: invalid plugin config: %s', failure);
+            }
+
+            throw new Error(`Invalid plugin config: ${failures.join('; ')}`);
+        }
     }
 
     /**
@@ -437,6 +492,7 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
         Logger.getLogger().info('Start %s Service ...', Config.getInstance().getAppName());
         await this._initServices();
         await this._startPluginServices();
+        await this._validatePluginConfigs();
         await this._initLoggerFromPlugins();
         await this._initServicesFromPlugins();
         await this._initACLFromPlugins();
