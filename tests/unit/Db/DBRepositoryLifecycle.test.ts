@@ -16,7 +16,7 @@ class BaseRepo extends DBRepositoryBase<any> {
     public static REGISTER_NAME = 'lifecycle_base';
 
     public static getInstance(): BaseRepo {
-        return this.getSingleInstance(Item);
+        return super.getSingleInstance(Item);
     }
 
 }
@@ -26,7 +26,7 @@ class IdRepo extends DBRepository<any> {
     public static REGISTER_NAME = 'lifecycle_id';
 
     public static getInstance(): IdRepo {
-        return this.getSingleInstance(Item);
+        return super.getSingleInstance(Item);
     }
 
 }
@@ -36,7 +36,7 @@ class UnidRepo extends DBRepositoryUnid<any> {
     public static REGISTER_NAME = 'lifecycle_unid';
 
     public static getInstance(): UnidRepo {
-        return this.getSingleInstance(Item);
+        return super.getSingleInstance(Item);
     }
 
 }

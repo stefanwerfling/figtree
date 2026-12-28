@@ -2,6 +2,7 @@
 import {ProviderEntry} from 'figtree-schemas';
 import {DataSourceOptions, EntitySchema, MixedList} from 'typeorm';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {DBLoader} from '../../../../src/Application/Services/MariaDBService/DBLoader.js';
 import {DBEntityProviders} from '../../../../src/Application/Services/MariaDBService/DBEntityProviders.js';
 import {DBEntityProviderType} from '../../../../src/Application/Services/MariaDBService/DBEntityProviderType.js';
 import {DBSetupHook} from '../../../../src/Application/Services/MariaDBService/DBSetupHook.js';
@@ -169,10 +170,19 @@ describe('MariaDBService with plugin DB contributions', () => {
     const hostEntity = entity('host');
     let initOptions: DataSourceOptions | undefined;
 
-    const loader = {
-        loadEntities: async(): Promise<MixedList<DBEntityItem>> => [hostEntity],
-        loadMigrations: (): MixedList<DBMigrationItem> => [HostMigration1700000000000]
-    };
+    class HostLoader extends DBLoader {
+
+        public static override async loadEntities(): Promise<MixedList<DBEntityItem>> {
+            return [hostEntity];
+        }
+
+        public static override loadMigrations(): MixedList<DBMigrationItem> {
+            return [HostMigration1700000000000];
+        }
+
+    }
+
+    const loader = HostLoader;
 
     beforeEach(() => {
         TestPluginManager.reset();
@@ -210,10 +220,20 @@ describe('MariaDBService with plugin DB contributions', () => {
 
     it('passes the host lists unchanged without a plugin manager', async() => {
         const hostEntities = {host: hostEntity};
-        const svc = new MariaDBService({
-            loadEntities: async(): Promise<MixedList<DBEntityItem>> => hostEntities,
-            loadMigrations: (): undefined => undefined
-        }, undefined, undefined, {clusterLock: false});
+
+        class ObjectListLoader extends DBLoader {
+
+            public static override async loadEntities(): Promise<MixedList<DBEntityItem>> {
+                return hostEntities;
+            }
+
+            public static override loadMigrations(): undefined {
+                return undefined;
+            }
+
+        }
+
+        const svc = new MariaDBService(ObjectListLoader, undefined, undefined, {clusterLock: false});
 
         await svc.start();
 

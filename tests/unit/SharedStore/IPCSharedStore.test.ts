@@ -31,8 +31,12 @@ describe('IPCSharedStore Pub/Sub (single-process)', () => {
         const a: any[] = [];
         const b: any[] = [];
 
-        await store.subscribe('events', (m) => a.push(m));
-        await store.subscribe('events', (m) => b.push(m));
+        await store.subscribe('events', (m) => {
+            a.push(m);
+        });
+        await store.subscribe('events', (m) => {
+            b.push(m);
+        });
 
         await store.publish('events', { id: 1 });
 
@@ -43,7 +47,9 @@ describe('IPCSharedStore Pub/Sub (single-process)', () => {
     it('does not deliver across channels', async() => {
         const received: any[] = [];
 
-        await store.subscribe('only-this', (m) => received.push(m));
+        await store.subscribe('only-this', (m) => {
+            received.push(m);
+        });
         await store.publish('other', 'x');
 
         expect(received).toEqual([]);
@@ -69,8 +75,12 @@ describe('IPCSharedStore Pub/Sub (single-process)', () => {
     it('removes all subscribers via unsubscribe(channel)', async() => {
         const received: any[] = [];
 
-        await store.subscribe('ch', (m) => received.push(m));
-        await store.subscribe('ch', (m) => received.push(m));
+        await store.subscribe('ch', (m) => {
+            received.push(m);
+        });
+        await store.subscribe('ch', (m) => {
+            received.push(m);
+        });
 
         await store.unsubscribe('ch');
         await store.publish('ch', 'msg');

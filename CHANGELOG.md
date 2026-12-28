@@ -81,6 +81,7 @@ All notable changes to this project are documented in this file.
 - **Fix:** `FileHelper.create()` with a stream: compiles against current `@types/node` 22 and rejects a non-readable stream with a clear `TypeError`.
 - Dev: `chromadb` pinned to `~3.3.3` for the build — the typings of chromadb ≥ 3.4 import `@hey-api/client-fetch`, which chromadb only lists as a devDependency.
 - Dev: `vitest` 3 → 5 (closes the two critical `tinypool` advisories and the `@vitest/mocker` ones; dev-only, no API change for consumers). `npm audit`: 10 → 7 findings, 0 critical.
+- Dev: `npm run typecheck` (`tsconfig.test.json`) type-checks `src/` and `tests/` — the tests were never type-checked (excluded from `tsconfig.json`, vitest strips types). Fixed the 22 errors it found, all in test stubs (loader stubs as `DBLoader` subclasses, `super.getSingleInstance()` like the real repositories, handler and return types).
 
 ## [1.1.0] - 2026-06-10
 

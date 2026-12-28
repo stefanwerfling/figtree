@@ -108,6 +108,7 @@ Avoid creating duplicate solutions when an existing pattern already exists.
 ```bash
 npm run build        # Clean dist + full TypeScript compile (rm -rf dist && tsc)
 npm run compile      # Incremental TypeScript compile (tsc --project tsconfig.json)
+npm run typecheck    # Type-check src + tests (tsconfig.test.json, no emit) — tests are not covered by compile or vitest
 npm run clean        # Remove dist directory
 npm test             # Run all tests once (vitest run)
 npm run test:watch   # Run tests in watch mode
@@ -118,7 +119,7 @@ ESLINT_USE_FLAT_CONFIG=false npx eslint 'src/**/*.ts' 'tests/**/*.ts'
 ESLINT_USE_FLAT_CONFIG=false npx eslint 'src/**/*.ts' 'tests/**/*.ts' --fix
 ```
 
-TypeScript strict mode is enabled — `npm run compile` is the primary correctness check.
+TypeScript strict mode is enabled — `npm run compile` is the primary correctness check; `npm run typecheck` also covers `tests/` (excluded from `tsconfig.json`, and vitest does not type-check).
 
 The CLI binary is exposed after build at `./dist/Cli/index.js` (registered as `figtree` in package.json `bin`).
 

@@ -1,6 +1,7 @@
 import {DataSource} from 'typeorm';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {DBHelper} from '../../../../src/Db/MariaDb/DBHelper.js';
+import {DBLoader} from '../../../../src/Application/Services/MariaDBService/DBLoader.js';
 import {MariaDBService} from '../../../../src/Application/Services/MariaDBService.js';
 import {ClusterRegistry} from '../../../../src/Cluster/ClusterRegistry.js';
 import {Config} from '../../../../src/Config/Config.js';
@@ -10,10 +11,19 @@ import {IPCSharedStore} from '../../../../src/SharedStore/IPCSharedStore.js';
  * Minimal DBLoader stub — `healthCheck()` never touches the loader,
  * but the constructor requires one.
  */
-const stubLoader = {
-    loadEntities: async(): Promise<unknown[]> => [],
-    loadMigrations: (): unknown[] => []
-};
+class StubLoader extends DBLoader {
+
+    public static override async loadEntities(): Promise<[]> {
+        return [];
+    }
+
+    public static override loadMigrations(): [] {
+        return [];
+    }
+
+}
+
+const stubLoader = StubLoader;
 
 describe('MariaDBService.healthCheck', () => {
 

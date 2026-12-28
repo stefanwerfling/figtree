@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {ClusterJobRunOutcome} from '../../../src/Cluster/ClusterJob.js';
 import {ClusterLease} from '../../../src/Cluster/ClusterLease.js';
 import {ClusterJobCoordinator} from '../../../src/Cluster/ClusterJobCoordinator.js';
 import {Logger} from '../../../src/Logger/Logger.js';
@@ -37,7 +38,7 @@ class TestJob extends ServiceJobAbstract {
         return this;
     }
 
-    public tick(fireDate?: Date): Promise<void> {
+    public tick(fireDate?: Date): Promise<ClusterJobRunOutcome> {
         return this._runTick(fireDate);
     }
 

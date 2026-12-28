@@ -115,6 +115,7 @@
     "build": "npm run clean && npm run compile",
     "clean": "rm -rf dist",
     "compile": "tsc --project tsconfig.json",
+    "typecheck": "tsc --project tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:redis": "bash scripts/test-redis.sh"
