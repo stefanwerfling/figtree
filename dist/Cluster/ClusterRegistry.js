@@ -48,6 +48,9 @@ export class ClusterRegistry {
             this._items.push(item);
         }
     }
+    getNamespaces() {
+        return this._items.map((item) => item.getNamespace());
+    }
     async unregister(item) {
         const index = this._items.indexOf(item);
         if (index >= 0) {

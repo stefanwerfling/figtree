@@ -3,6 +3,7 @@ import path from 'path';
 import { ACL } from '../ACL/ACL.js';
 import { ACLContributionProviders } from '../ACL/ACLContributionProviders.js';
 import { ClusterEvents } from '../Cluster/ClusterEvents.js';
+import { ClusterPublishableProviders } from '../Cluster/ClusterPublishableProviders.js';
 import { ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
 import { ClusterRegistry } from '../Cluster/ClusterRegistry.js';
 import { Config } from '../Config/Config.js';
@@ -115,6 +116,27 @@ export class BackendApp {
         }
         if (this._pluginLoggerTransports.length > 0) {
             logger.info('BackendApp::_initLoggerFromPlugins: added %d plugin logger transport(s)', this._pluginLoggerTransports.length);
+        }
+    }
+    async _registerClusterPublishablesFromPlugins(registry) {
+        if (!PluginManager.hasInstance()) {
+            return;
+        }
+        let publishables;
+        try {
+            publishables = await new ClusterPublishableProviders().getProvidersPublishables();
+        }
+        catch (err) {
+            Logger.getLogger().warn('BackendApp::_registerClusterPublishablesFromPlugins: failed to load plugin publishables', err);
+            return;
+        }
+        for (const item of publishables) {
+            const namespace = item.getNamespace();
+            if (registry.getNamespaces().includes(namespace)) {
+                Logger.getLogger().warn('BackendApp::_registerClusterPublishablesFromPlugins: skipping plugin publishable "%s" — the namespace is already registered', namespace);
+                continue;
+            }
+            registry.register(item);
         }
     }
     _closePluginLoggerTransports() {
@@ -239,6 +261,7 @@ export class BackendApp {
             if (ClusterJobCoordinator.hasInstance()) {
                 registry.register(ClusterJobCoordinator.getInstance());
             }
+            await this._registerClusterPublishablesFromPlugins(registry);
             await registry.start();
         }
         await this._fireLifecycleEvents('start');

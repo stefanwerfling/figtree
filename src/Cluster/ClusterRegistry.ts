@@ -165,6 +165,14 @@ export class ClusterRegistry {
     }
 
     /**
+     * Namespaces of the registered publishables, in registration order.
+     * @return {string[]}
+     */
+    public getNamespaces(): string[] {
+        return this._items.map((item) => item.getNamespace());
+    }
+
+    /**
      * Unregister a publishable. Its entry is removed from the shared store
      * immediately; subsequent heartbeats no longer include it.
      * @param {ClusterPublishable} item

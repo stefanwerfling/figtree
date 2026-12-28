@@ -156,3 +156,6 @@ export { HealthReporter, HealthReporterOptions, HealthStatus, HealthReport, Heal
 export { LoggerTransportProviderType } from './Logger/LoggerTransportProviderType.js';
 export { ILoggerTransportProvider } from './Logger/ILoggerTransportProvider.js';
 export { LoggerTransportProviders } from './Logger/LoggerTransportProviders.js';
+export { ClusterPublishableProviderType } from './Cluster/ClusterPublishableProviderType.js';
+export { IClusterPublishableProvider } from './Cluster/IClusterPublishableProvider.js';
+export { ClusterPublishableProviders } from './Cluster/ClusterPublishableProviders.js';

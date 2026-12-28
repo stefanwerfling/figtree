@@ -4,6 +4,7 @@ import {Schema} from 'vts';
 import {ACL} from '../ACL/ACL.js';
 import {ACLContributionProviders} from '../ACL/ACLContributionProviders.js';
 import {ClusterEvents} from '../Cluster/ClusterEvents.js';
+import {ClusterPublishableProviders} from '../Cluster/ClusterPublishableProviders.js';
 import {ClusterJobCoordinator} from '../Cluster/ClusterJobCoordinator.js';
 import {ClusterRegistry} from '../Cluster/ClusterRegistry.js';
 import {Config} from '../Config/Config.js';
@@ -233,6 +234,45 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
     }
 
     /**
+     * Register the cluster publishables contributed by plugins via
+     * `IClusterPublishableProvider` with the registry. Runs after all services
+     * started, before the first heartbeat. A publishable whose namespace is
+     * already registered is skipped with a warning (the namespace is part of
+     * the store key). A no-op without a plugin manager; errors are logged.
+     * @param {ClusterRegistry} registry
+     * @protected
+     */
+    protected async _registerClusterPublishablesFromPlugins(registry: ClusterRegistry): Promise<void> {
+        if (!PluginManager.hasInstance()) {
+            return;
+        }
+
+        let publishables;
+
+        try {
+            publishables = await new ClusterPublishableProviders().getProvidersPublishables();
+        } catch (err) {
+            Logger.getLogger().warn('BackendApp::_registerClusterPublishablesFromPlugins: failed to load plugin publishables', err);
+            return;
+        }
+
+        for (const item of publishables) {
+            const namespace = item.getNamespace();
+
+            if (registry.getNamespaces().includes(namespace)) {
+                Logger.getLogger().warn(
+                    'BackendApp::_registerClusterPublishablesFromPlugins: skipping plugin publishable "%s" — the namespace is already registered',
+                    namespace
+                );
+
+                continue;
+            }
+
+            registry.register(item);
+        }
+    }
+
+    /**
      * Remove and close the plugin logger transports (on shutdown, after all
      * services stopped), so transports that buffer can flush.
      * @protected
@@ -429,6 +469,7 @@ export abstract class BackendApp<A extends DefaultArgs, _C extends ConfigOptions
                 registry.register(ClusterJobCoordinator.getInstance());
             }
 
+            await this._registerClusterPublishablesFromPlugins(registry);
             await registry.start();
         }
 

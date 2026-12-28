@@ -1,5 +1,6 @@
 import { ConfigOptions, DefaultArgs } from 'figtree-schemas';
 import { Schema } from 'vts';
+import { ClusterRegistry } from '../Cluster/ClusterRegistry.js';
 import { ConfigBackend } from '../Config/ConfigBackend.js';
 import { ServiceManager } from '../Service/ServiceManager.js';
 import TransportStream from 'winston-transport';
@@ -18,6 +19,7 @@ export declare abstract class BackendApp<A extends DefaultArgs, _C extends Confi
     protected _initServices(): Promise<void>;
     protected _startPluginServices(): Promise<void>;
     protected _initLoggerFromPlugins(): Promise<void>;
+    protected _registerClusterPublishablesFromPlugins(registry: ClusterRegistry): Promise<void>;
     protected _closePluginLoggerTransports(): void;
     protected _initServicesFromPlugins(): Promise<void>;
     protected _initACLFromPlugins(): Promise<void>;

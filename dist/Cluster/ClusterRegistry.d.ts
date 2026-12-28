@@ -23,6 +23,7 @@ export declare class ClusterRegistry {
     getWorkerId(): string;
     getStore(): SharedStore;
     register(item: ClusterPublishable): void;
+    getNamespaces(): string[];
     unregister(item: ClusterPublishable): Promise<void>;
     start(): Promise<void>;
     stop(): Promise<void>;
