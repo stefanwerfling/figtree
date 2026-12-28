@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # No lockfile (package-lock=false): installs the newest versions the ranges allow
+      - name: Install
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      # dist/ is committed — it must match a fresh build of src/
+      - name: dist is up to date
+        run: |
+          # fail on a git error too (an empty output must not count as "clean")
+          changes="$(git status --porcelain dist)" || exit 1
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::dist/ is out of date — run 'npm run build' and commit dist/"
+            exit 1
+          fi
+
+      - name: Typecheck (src + tests)
+        run: npm run typecheck
+
+      - name: Lint
+        run: npx eslint 'src/**/*.ts' 'tests/**/*.ts'
+        env:
+          ESLINT_USE_FLAT_CONFIG: 'false'
+
+      - name: Test (incl. Redis integration)
+        run: npm test
+        env:
+          FIGTREE_TEST_REDIS_URL: redis://127.0.0.1:6379/15
