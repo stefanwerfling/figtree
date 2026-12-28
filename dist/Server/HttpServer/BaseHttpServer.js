@@ -29,6 +29,7 @@ export class BaseHttpServer {
     _sessionParser = null;
     _realm;
     _publicDir;
+    _publicDirBeforeSession = false;
     _routes = [];
     _session;
     _crypt;
@@ -59,6 +60,7 @@ export class BaseHttpServer {
         }
         if (serverInit.publicDir) {
             this._publicDir = serverInit.publicDir;
+            this._publicDirBeforeSession = serverInit.publicDirBeforeSession ?? false;
         }
         if (serverInit.routes) {
             this._routes = serverInit.routes;
@@ -71,8 +73,8 @@ export class BaseHttpServer {
                 name: this._session.cookie_name,
                 secret: this._session.secret,
                 proxy: true,
-                resave: true,
-                saveUninitialized: true,
+                resave: this._session.resave ?? false,
+                saveUninitialized: this._session.save_uninitialized ?? true,
                 store: this._getSessionStore(),
                 cookie: {
                     path: this._session.cookie_path,
@@ -90,13 +92,19 @@ export class BaseHttpServer {
             this._express.set('trust proxy', this._proxy.trust);
         }
         this._express.use((req, _, next) => {
-            Logger.getLogger().silly('BaseHttpServer::request: Url: %s Protocol: %s Method: %s', req.url, req.protocol, req.method);
+            const logger = Logger.getLogger();
+            if (logger.isSillyEnabled()) {
+                logger.silly('BaseHttpServer::request: Url: %s Protocol: %s Method: %s', req.url, req.protocol, req.method);
+            }
             next();
         });
     }
     _initExpressUsePre() {
         if (this._express === undefined) {
             throw new Error('Express isnt init!');
+        }
+        if (this._publicDir && this._publicDirBeforeSession) {
+            this._assets(this._publicDir);
         }
         this._express.use(bodyParser.urlencoded({ extended: true, limit: this._bodyLimit }));
         this._express.use(bodyParser.json({ limit: this._bodyLimit }));
@@ -134,7 +142,7 @@ export class BaseHttpServer {
         if (this._routes.length > 0) {
             this._routesUse(this._routes);
         }
-        if (this._publicDir) {
+        if (this._publicDir && !this._publicDirBeforeSession) {
             this._assets(this._publicDir);
         }
     }

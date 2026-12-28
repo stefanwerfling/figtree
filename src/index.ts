@@ -134,7 +134,8 @@ export {ITlsClientError} from './Server/HttpServer/Tls/ITlsClientError.js';
 export {ITlsSocket} from './Server/HttpServer/Tls/ITlsSocket.js';
 export {Session} from './Server/HttpServer/Session.js';
 export {SharedStoreSessionStore, SharedStoreSessionStoreOptions} from './Server/HttpServer/SharedStoreSessionStore.js';
-export {DbSessionStore} from './Server/HttpServer/DbSessionStore.js';
+export {DbSessionStore, DbSessionStoreOptions} from './Server/HttpServer/DbSessionStore.js';
+export {SessionTouchThrottle} from './Server/HttpServer/SessionTouchThrottle.js';
 export {SharedStoreRateLimitStore, SharedStoreRateLimitStoreOptions} from './Server/HttpServer/SharedStoreRateLimitStore.js';
 export {HttpRouteLoader, HttpRouteLoaderType} from './Server/HttpServer/HttpRouteLoader.js';
 export {

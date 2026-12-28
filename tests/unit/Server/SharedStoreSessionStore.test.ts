@@ -105,6 +105,34 @@ describe('SharedStoreSessionStore', () => {
         expect(await shared.has('sess:abc')).toBe(true);
     });
 
+    it('throttles touch: no store write inside the touch window', async() => {
+        const throttled = new SharedStoreSessionStore(shared, {touchAfterMs: 60_000});
+        const sess = makeSession({maxAge: 3_600_000, originalMaxAge: 3_600_000});
+        await call((cb) => throttled.set('t', sess, cb));
+
+        const spy = vi.spyOn(shared, 'set');
+
+        vi.advanceTimersByTime(30_000);
+        await call((cb) => throttled.touch('t', sess, cb));
+        expect(spy).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(30_000);
+        await call((cb) => throttled.touch('t', sess, cb));
+        expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('touchAfterMs 0 writes on every touch', async() => {
+        const eager = new SharedStoreSessionStore(shared, {touchAfterMs: 0});
+        const sess = makeSession({maxAge: 3_600_000, originalMaxAge: 3_600_000});
+        await call((cb) => eager.set('t', sess, cb));
+
+        const spy = vi.spyOn(shared, 'set');
+        await call((cb) => eager.touch('t', sess, cb));
+        await call((cb) => eager.touch('t', sess, cb));
+
+        expect(spy).toHaveBeenCalledTimes(2);
+    });
+
     it('honors a custom prefix', async() => {
         const custom = new SharedStoreSessionStore(shared, {prefix: 'app:s:'});
         await call((cb) => custom.set('abc', makeSession({maxAge: 1000}), cb));

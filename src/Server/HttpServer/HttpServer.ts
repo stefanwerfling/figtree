@@ -32,12 +32,17 @@ export class HttpServer extends BaseHttpServer {
             throw new Error('Express isnt init!');
         }
 
-        super._initExpressUsePre();
-
-        this._express.use(helmet());
-        this._express.use(helmet.contentSecurityPolicy({
-            directives: this._getCspDirectives()
+        // Security headers first, so every response gets them — including those
+        // ended by the body parser, CSRF or session middleware and static files.
+        // One helmet pass with the custom CSP (same headers as helmet() followed
+        // by helmet.contentSecurityPolicy(), without building the CSP header twice).
+        this._express.use(helmet({
+            contentSecurityPolicy: {
+                directives: this._getCspDirectives()
+            }
         }));
+
+        super._initExpressUsePre();
 
         this._limiter = rateLimit({
             windowMs: 15 * 60 * 1000,

@@ -1,5 +1,6 @@
 import {SessionData, Store} from 'express-session';
 import {SharedStore} from '../../SharedStore/SharedStore.js';
+import {SessionTouchThrottle} from './SessionTouchThrottle.js';
 
 /**
  * Options for `SharedStoreSessionStore`.
@@ -12,6 +13,12 @@ export type SharedStoreSessionStoreOptions = {
      * nor `maxAge`. Default: 1 day.
      */
     defaultTtlMs?: number;
+    /**
+     * Minimum time between two TTL refreshes (`touch()`) of the same session
+     * by this process, in ms. Capped at 10% of the session maxAge. 0 writes on
+     * every touch. Default: 60 s. See `SessionTouchThrottle`.
+     */
+    touchAfterMs?: number;
 };
 
 const DEFAULT_PREFIX = 'sess:';
@@ -34,6 +41,7 @@ export class SharedStoreSessionStore extends Store {
     private readonly _store: SharedStore;
     private readonly _prefix: string;
     private readonly _defaultTtlMs: number;
+    private readonly _touchThrottle: SessionTouchThrottle;
 
     /**
      * Constructor
@@ -45,6 +53,7 @@ export class SharedStoreSessionStore extends Store {
         this._store = store;
         this._prefix = options?.prefix ?? DEFAULT_PREFIX;
         this._defaultTtlMs = options?.defaultTtlMs ?? DEFAULT_TTL_MS;
+        this._touchThrottle = new SessionTouchThrottle(options?.touchAfterMs);
     }
 
     /**
@@ -76,7 +85,10 @@ export class SharedStoreSessionStore extends Store {
         const plain = JSON.parse(JSON.stringify(session)) as SessionData;
 
         this._store.set(this._key(sid), plain, ttlMs).then(
-            () => callback?.(),
+            () => {
+                this._touchThrottle.markWritten(sid);
+                callback?.();
+            },
             (err) => callback?.(err)
         );
     }
@@ -87,6 +99,7 @@ export class SharedStoreSessionStore extends Store {
      * @param {Function} callback
      */
     public destroy(sid: string, callback?: Callback): void {
+        this._touchThrottle.forget(sid);
         this._store.delete(this._key(sid)).then(
             () => callback?.(),
             (err) => callback?.(err)
@@ -94,13 +107,37 @@ export class SharedStoreSessionStore extends Store {
     }
 
     /**
-     * Refresh the TTL of a session (rolling sessions / resave=false).
+     * Refresh the TTL of a session (rolling sessions / resave=false) without
+     * replacing the stored data. Throttled per process: skipped while the last write of this session is
+     * younger than the touch window (see `SessionTouchThrottle`).
      * @param {string} sid
      * @param {SessionData} session
      * @param {Function} callback
      */
     public touch(sid: string, session: SessionData, callback?: Callback): void {
-        this.set(sid, session, callback);
+        if (!this._touchThrottle.shouldTouch(sid, session.cookie?.originalMaxAge ?? session.cookie?.maxAge)) {
+            callback?.();
+            return;
+        }
+
+        const ttlMs = this._ttlMs(session);
+        const key = this._key(sid);
+
+        // Refresh only the TTL of what is stored now: writing the request's own
+        // (possibly stale) copy would overwrite a change made by a parallel
+        // request, and would resurrect a session destroyed in the meantime.
+        this._store.get<SessionData>(key).then(async(current) => {
+            if (current === undefined || current === null || ttlMs <= 0) {
+                return;
+            }
+
+            current.cookie = JSON.parse(JSON.stringify(session.cookie)) as SessionData['cookie'];
+            await this._store.set(key, current, ttlMs);
+            this._touchThrottle.markWritten(sid);
+        }).then(
+            () => callback?.(),
+            (err) => callback?.(err)
+        );
     }
 
     /**

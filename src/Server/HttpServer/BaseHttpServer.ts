@@ -77,6 +77,25 @@ export type BaseHttpServerOptionSession = {
      * explicitly when TLS is terminated by an upstream proxy.
      */
     secure?: boolean;
+
+    /**
+     * express-session `resave`: write unmodified sessions back to the store on
+     * every request. Defaults to `false` — only modified sessions are saved,
+     * unmodified ones get a (throttled) `touch()`. `true` restores the old
+     * behaviour (one store write per request, and a parallel request can
+     * overwrite a session change with stale data).
+     */
+    resave?: boolean;
+
+    /**
+     * express-session `saveUninitialized`: store and set a cookie for new
+     * sessions that were never modified. Defaults to `true` (every first
+     * request gets a session cookie). Set `false` for API servers whose
+     * clients do not need a session before login — requests without a session
+     * cookie (health checks, bots, static files) then cause no store write and
+     * no `Set-Cookie`.
+     */
+    save_uninitialized?: boolean;
 };
 
 /**
@@ -114,6 +133,17 @@ export type BaseHttpServerOptions = {
     routes?: IDefaultRoute[];
     session: BaseHttpServerOptionSession;
     publicDir?: string;
+    /**
+     * Serve `publicDir` before the body parsers, cookie parser, CSRF, session
+     * and plugin middleware (default `false`: after the routes, i.e. behind
+     * all of them). Static requests then cost no session-store access and set
+     * no session or CSRF cookie.
+     *
+     * Only enable it when the files in `publicDir` are public: middleware
+     * contributed by plugins (e.g. an auth check for an admin UI) does NOT
+     * run for them anymore. Security headers (helmet in `HttpServer`) still apply.
+     */
+    publicDirBeforeSession?: boolean;
     crypt?: BaseHttpServerOptionCrypt;
     proxy?: BaseHttpServerOptionProxy;
     csrf?: BaseHttpServerOptionCsrf;
@@ -203,6 +233,12 @@ export class BaseHttpServer {
     protected _publicDir?: string;
 
     /**
+     * serve the public dir before session / plugin middleware
+     * @protected
+     */
+    protected _publicDirBeforeSession: boolean = false;
+
+    /**
      * routes
      * @protected
      */
@@ -285,6 +321,7 @@ export class BaseHttpServer {
 
         if (serverInit.publicDir) {
             this._publicDir = serverInit.publicDir;
+            this._publicDirBeforeSession = serverInit.publicDirBeforeSession ?? false;
         }
 
         if (serverInit.routes) {
@@ -304,8 +341,8 @@ export class BaseHttpServer {
                 name: this._session.cookie_name,
                 secret: this._session.secret,
                 proxy: true,
-                resave: true,
-                saveUninitialized: true,
+                resave: this._session.resave ?? false,
+                saveUninitialized: this._session.save_uninitialized ?? true,
                 store: this._getSessionStore(),
                 cookie: {
                     path: this._session.cookie_path,
@@ -330,7 +367,13 @@ export class BaseHttpServer {
         }
 
         this._express.use((req, _, next) => {
-            Logger.getLogger().silly('BaseHttpServer::request: Url: %s Protocol: %s Method: %s', req.url, req.protocol, req.method);
+            const logger = Logger.getLogger();
+
+            // winston formats the message before the level filter — check first
+            if (logger.isSillyEnabled()) {
+                logger.silly('BaseHttpServer::request: Url: %s Protocol: %s Method: %s', req.url, req.protocol, req.method);
+            }
+
             next();
         });
     }
@@ -342,6 +385,10 @@ export class BaseHttpServer {
     protected _initExpressUsePre(): void {
         if (this._express === undefined) {
             throw new Error('Express isnt init!');
+        }
+
+        if (this._publicDir && this._publicDirBeforeSession) {
+            this._assets(this._publicDir);
         }
 
         this._express.use(bodyParser.urlencoded({extended: true, limit: this._bodyLimit}));
@@ -405,7 +452,7 @@ export class BaseHttpServer {
             this._routesUse(this._routes);
         }
 
-        if (this._publicDir) {
+        if (this._publicDir && !this._publicDirBeforeSession) {
             this._assets(this._publicDir);
         }
     }

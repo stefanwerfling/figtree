@@ -1,0 +1,297 @@
+{
+  "meta": {
+    "label": "ablation",
+    "date": "2026-12-28T11:50:18.977Z",
+    "node": "v24.23.0",
+    "cpu": "Intel(R) Core(TM) i7-8705G CPU @ 3.10GHz",
+    "cores": 8,
+    "store": "memory",
+    "csrf": false,
+    "durationMs": 5000,
+    "warmupMs": 2000,
+    "conns": 32,
+    "db": null
+  },
+  "results": [
+    {
+      "id": "A0-none",
+      "name": "Ablation: DefaultRoute only",
+      "path": "/json/v1/bench/ping",
+      "cookie": "anon",
+      "server": {
+        "pid": 191159,
+        "wallMs": 5068.204503000001,
+        "cpuUserMs": 4054.567,
+        "cpuSystemMs": 1002.424,
+        "cpuPct": 99.77874801631695,
+        "elu": 0.9823975865628697,
+        "heapUsedMB": 40.99034881591797,
+        "heapPeakMB": 63.16254425048828,
+        "sessGet": 0,
+        "sessSet": 0,
+        "sessTouch": 0,
+        "sessDestroy": 0,
+        "rlIncrement": 0,
+        "rlDecrement": 0,
+        "gcCount": 30,
+        "gcMs": 28.491489998996258
+      },
+      "result": {
+        "connections": 32,
+        "durationS": 5.06,
+        "requests": 64532,
+        "rps": 12753.359683794468,
+        "p50": 2.265893,
+        "p95": 4.086779,
+        "p99": 5.474446,
+        "max": 25.240789,
+        "errors": 0,
+        "non2xx": 0,
+        "setCookie": 0,
+        "status": {
+          "200": 64532
+        }
+      }
+    },
+    {
+      "id": "A1-log",
+      "name": "Ablation: DefaultRoute + log",
+      "path": "/json/v1/bench/ping",
+      "cookie": "anon",
+      "server": {
+        "pid": 191348,
+        "wallMs": 5071.009703,
+        "cpuUserMs": 4177.061,
+        "cpuSystemMs": 903.926,
+        "cpuPct": 100.1967516842671,
+        "elu": 0.9837794235135234,
+        "heapUsedMB": 60.130462646484375,
+        "heapPeakMB": 64.21733093261719,
+        "sessGet": 0,
+        "sessSet": 0,
+        "sessTouch": 0,
+        "sessDestroy": 0,
+        "rlIncrement": 0,
+        "rlDecrement": 0,
+        "gcCount": 33,
+        "gcMs": 28.544010994955897
+      },
+      "result": {
+        "connections": 32,
+        "durationS": 5.061,
+        "requests": 58008,
+        "rps": 11461.766449318317,
+        "p50": 2.485903,
+        "p95": 4.420155,
+        "p99": 5.942058,
+        "max": 21.772943,
+        "errors": 0,
+        "non2xx": 0,
+        "setCookie": 0,
+        "status": {
+          "200": 58008
+        }
+      }
+    },
+    {
+      "id": "A2-body",
+      "name": "Ablation: DefaultRoute + log + body",
+      "path": "/json/v1/bench/ping",
+      "cookie": "anon",
+      "server": {
+        "pid": 191481,
+        "wallMs": 5086.989975,
+        "cpuUserMs": 4231.488,
+        "cpuSystemMs": 851.15,
+        "cpuPct": 99.9144489173089,
+        "elu": 0.9825046120240823,
+        "heapUsedMB": 63.04884338378906,
+        "heapPeakMB": 63.19593811035156,
+        "sessGet": 0,
+        "sessSet": 0,
+        "sessTouch": 0,
+        "sessDestroy": 0,
+        "rlIncrement": 0,
+        "rlDecrement": 0,
+        "gcCount": 34,
+        "gcMs": 28.028764998540282
+      },
+      "result": {
+        "connections": 32,
+        "durationS": 5.076,
+        "requests": 56513,
+        "rps": 11133.372734436565,
+        "p50": 2.573234,
+        "p95": 4.552933,
+        "p99": 6.120735,
+        "max": 17.38871,
+        "errors": 0,
+        "non2xx": 0,
+        "setCookie": 0,
+        "status": {
+          "200": 56513
+        }
+      }
+    },
+    {
+      "id": "A3-cookie",
+      "name": "Ablation: DefaultRoute + log + body + cookie",
+      "path": "/json/v1/bench/ping",
+      "cookie": "anon",
+      "server": {
+        "pid": 191645,
+        "wallMs": 5070.544268,
+        "cpuUserMs": 4187.491,
+        "cpuSystemMs": 849.094,
+        "cpuPct": 99.33026384930085,
+        "elu": 0.9834506617922029,
+        "heapUsedMB": 50.01985168457031,
+        "heapPeakMB": 64.2236557006836,
+        "sessGet": 0,
+        "sessSet": 0,
+        "sessTouch": 0,
+        "sessDestroy": 0,
+        "rlIncrement": 0,
+        "rlDecrement": 0,
+        "gcCount": 33,
+        "gcMs": 29.88254999741912
+      },
+      "result": {
+        "connections": 32,
+        "durationS": 5.065,
+        "requests": 51247,
+        "rps": 10117.867719644619,
+        "p50": 2.880685,
+        "p95": 5.274024,
+        "p99": 7.068012,
+        "max": 21.832946,
+        "errors": 0,
+        "non2xx": 0,
+        "setCookie": 0,
+        "status": {
+          "200": 51247
+        }
+      }
+    },
+    {
+      "id": "A4-session",
+      "name": "Ablation: DefaultRoute + log + body + cookie + session",
+      "path": "/json/v1/bench/ping",
+      "cookie": "anon",
+      "server": {
+        "pid": 191840,
+        "wallMs": 5084.729707,
+        "cpuUserMs": 4427.388,
+        "cpuSystemMs": 788.091,
+        "cpuPct": 102.57141088188033,
+        "elu": 0.9821910180928668,
+        "heapUsedMB": 60.23572540283203,
+        "heapPeakMB": 152.44369506835938,
+        "sessGet": 26259,
+        "sessSet": 26259,
+        "sessTouch": 0,
+        "sessDestroy": 0,
+        "rlIncrement": 0,
+        "rlDecrement": 0,
+        "gcCount": 15,
+        "gcMs": 83.64590599946678
+      },
+      "result": {
+        "connections": 32,
+        "durationS": 5.082,
+        "requests": 26259,
+        "rps": 5167.060212514758,
+        "p50": 5.654691,
+        "p95": 10.105603,
+        "p99": 14.700743,
+        "max": 46.29137,
+        "errors": 0,
+        "non2xx": 0,
+        "setCookie": 0,
+        "status": {
+          "200": 26259
+        }
+      }
+    },
+    {
+      "id": "A5-helmet",
+      "name": "Ablation: DefaultRoute + log + body + cookie + session + helmet",
+      "path": "/json/v1/bench/ping",
+      "cookie": "anon",
+      "server": {
+        "pid": 192172,
+        "wallMs": 5067.013515999999,
+        "cpuUserMs": 4794.682,
+        "cpuSystemMs": 637.44,
+        "cpuPct": 107.20559522580916,
+        "elu": 0.9836956973434787,
+        "heapUsedMB": 74.06464385986328,
+        "heapPeakMB": 146.54151916503906,
+        "sessGet": 24067,
+        "sessSet": 24067,
+        "sessTouch": 0,
+        "sessDestroy": 0,
+        "rlIncrement": 0,
+        "rlDecrement": 0,
+        "gcCount": 21,
+        "gcMs": 99.8619100023061
+      },
+      "result": {
+        "connections": 32,
+        "durationS": 5.064,
+        "requests": 24067,
+        "rps": 4752.567140600316,
+        "p50": 6.417156,
+        "p95": 9.392777,
+        "p99": 13.169115,
+        "max": 21.646271,
+        "errors": 0,
+        "non2xx": 0,
+        "setCookie": 0,
+        "status": {
+          "200": 24067
+        }
+      }
+    },
+    {
+      "id": "A6-limiter",
+      "name": "Ablation: DefaultRoute + log + body + cookie + session + helmet + limiter",
+      "path": "/json/v1/bench/ping",
+      "cookie": "anon",
+      "server": {
+        "pid": 192428,
+        "wallMs": 5073.182422,
+        "cpuUserMs": 4802.117,
+        "cpuSystemMs": 737.406,
+        "cpuPct": 109.19226905734163,
+        "elu": 0.9855543451604689,
+        "heapUsedMB": 99.43206024169922,
+        "heapPeakMB": 147.6352996826172,
+        "sessGet": 22829,
+        "sessSet": 22829,
+        "sessTouch": 0,
+        "sessDestroy": 0,
+        "rlIncrement": 22829,
+        "rlDecrement": 0,
+        "gcCount": 22,
+        "gcMs": 105.91629300452769
+      },
+      "result": {
+        "connections": 32,
+        "durationS": 5.07,
+        "requests": 22829,
+        "rps": 4502.761341222879,
+        "p50": 6.783923,
+        "p95": 9.131279,
+        "p99": 13.883915,
+        "max": 59.629177,
+        "errors": 0,
+        "non2xx": 0,
+        "setCookie": 0,
+        "status": {
+          "200": 22829
+        }
+      }
+    }
+  ]
+}

@@ -16,11 +16,12 @@ export class HttpServer extends BaseHttpServer {
         if (this._express === undefined) {
             throw new Error('Express isnt init!');
         }
-        super._initExpressUsePre();
-        this._express.use(helmet());
-        this._express.use(helmet.contentSecurityPolicy({
-            directives: this._getCspDirectives()
+        this._express.use(helmet({
+            contentSecurityPolicy: {
+                directives: this._getCspDirectives()
+            }
         }));
+        super._initExpressUsePre();
         this._limiter = rateLimit({
             windowMs: 15 * 60 * 1000,
             store: this._limiterStore(),

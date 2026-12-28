@@ -21,6 +21,8 @@ export type BaseHttpServerOptionSession = {
     same_site?: boolean | 'lax' | 'strict' | 'none';
     http_only?: boolean;
     secure?: boolean;
+    resave?: boolean;
+    save_uninitialized?: boolean;
 };
 export type BaseHttpServerOptionProxy = {
     trust: string | boolean | string[];
@@ -38,6 +40,7 @@ export type BaseHttpServerOptions = {
     routes?: IDefaultRoute[];
     session: BaseHttpServerOptionSession;
     publicDir?: string;
+    publicDirBeforeSession?: boolean;
     crypt?: BaseHttpServerOptionCrypt;
     proxy?: BaseHttpServerOptionProxy;
     csrf?: BaseHttpServerOptionCsrf;
@@ -58,6 +61,7 @@ export declare class BaseHttpServer {
     protected _sessionParser: express.RequestHandler | null;
     protected _realm: string;
     protected _publicDir?: string;
+    protected _publicDirBeforeSession: boolean;
     protected _routes: IDefaultRoute[];
     protected readonly _session?: BaseHttpServerOptionSession;
     protected readonly _crypt?: BaseHttpServerOptionCrypt;

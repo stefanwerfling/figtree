@@ -1,0 +1,1453 @@
+{
+  "meta": {
+    "label": "ab-phase3-db",
+    "date": "2026-12-28T12:39:35.294Z",
+    "node": "v24.23.0",
+    "cpu": "Intel(R) Core(TM) i7-8705G CPU @ 3.10GHz",
+    "store": "db",
+    "csrf": false,
+    "durationMs": 6000,
+    "warmupMs": 2000,
+    "rounds": 3,
+    "variants": [
+      {
+        "name": "base",
+        "dist": "/tmp/claude-1000/-home-swe-Dokumente-Projekte-github-figtree/907e57d6-f0a8-4890-8a66-6f111aa81197/scratchpad/baseline-wt/dist/index.js"
+      },
+      {
+        "name": "new",
+        "dist": "/home/swe/Dokumente/Projekte/github/figtree/dist/index.js"
+      }
+    ]
+  },
+  "results": [
+    {
+      "id": "B1",
+      "name": "GET without session (no cookie)",
+      "runs": {
+        "base": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.073,
+              "requests": 14279,
+              "rps": 2351.2267413140125,
+              "p50": 12.8665,
+              "p95": 18.550441,
+              "p99": 23.153195,
+              "max": 38.519317,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 14279,
+              "status": {
+                "200": 14279
+              }
+            },
+            "server": {
+              "pid": 286265,
+              "wallMs": 6076.626200999999,
+              "cpuUserMs": 6040.38,
+              "cpuSystemMs": 1000.975,
+              "cpuPct": 115.8760596273182,
+              "elu": 0.9868458596886812,
+              "heapUsedMB": 73.66629028320312,
+              "heapPeakMB": 190.25263214111328,
+              "sessGet": 0,
+              "sessSet": 14279,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 14279,
+              "rlIncrement": 14279,
+              "rlDecrement": 0,
+              "gcCount": 23,
+              "gcMs": 110.65648400038481
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.096,
+              "requests": 13303,
+              "rps": 2182.250656167979,
+              "p50": 13.325824,
+              "p95": 21.346441,
+              "p99": 27.603709,
+              "max": 94.44856,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 13303,
+              "status": {
+                "200": 13303
+              }
+            },
+            "server": {
+              "pid": 286764,
+              "wallMs": 6098.764907000001,
+              "cpuUserMs": 6089.595,
+              "cpuSystemMs": 799.493,
+              "cpuPct": 112.95874009002851,
+              "elu": 0.9825895392290833,
+              "heapUsedMB": 104.47460174560547,
+              "heapPeakMB": 186.25637817382812,
+              "sessGet": 0,
+              "sessSet": 13303,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 13303,
+              "rlIncrement": 13303,
+              "rlDecrement": 0,
+              "gcCount": 21,
+              "gcMs": 106.94350199773908
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.115,
+              "requests": 12049,
+              "rps": 1970.4006541291903,
+              "p50": 14.418093,
+              "p95": 24.183207,
+              "p99": 39.451666,
+              "max": 132.54099,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 12049,
+              "status": {
+                "200": 12049
+              }
+            },
+            "server": {
+              "pid": 287005,
+              "wallMs": 6116.531789999999,
+              "cpuUserMs": 5945.584,
+              "cpuSystemMs": 764.814,
+              "cpuPct": 109.70919845411285,
+              "elu": 0.9822066012759959,
+              "heapUsedMB": 67.59986114501953,
+              "heapPeakMB": 198.8898162841797,
+              "sessGet": 0,
+              "sessSet": 12049,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 12049,
+              "rlIncrement": 12049,
+              "rlDecrement": 0,
+              "gcCount": 20,
+              "gcMs": 123.66669799014926
+            }
+          }
+        ],
+        "new": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.082,
+              "requests": 15726,
+              "rps": 2585.662610983229,
+              "p50": 11.620332,
+              "p95": 16.396653,
+              "p99": 21.706283,
+              "max": 39.957258,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 15726,
+              "status": {
+                "200": 15726
+              }
+            },
+            "server": {
+              "pid": 286448,
+              "wallMs": 6084.8149410000005,
+              "cpuUserMs": 6093.562,
+              "cpuSystemMs": 821.09,
+              "cpuPct": 113.63783561285466,
+              "elu": 0.984472509958883,
+              "heapUsedMB": 111.09097290039062,
+              "heapPeakMB": 192.0620880126953,
+              "sessGet": 0,
+              "sessSet": 15726,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 15726,
+              "rlIncrement": 15726,
+              "rlDecrement": 0,
+              "gcCount": 23,
+              "gcMs": 106.40407899953425
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.086,
+              "requests": 15525,
+              "rps": 2550.9365757476176,
+              "p50": 11.737643,
+              "p95": 17.019901,
+              "p99": 21.451268,
+              "max": 88.95364,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 15525,
+              "status": {
+                "200": 15525
+              }
+            },
+            "server": {
+              "pid": 286597,
+              "wallMs": 6088.019643,
+              "cpuUserMs": 6100.361,
+              "cpuSystemMs": 883.682,
+              "cpuPct": 114.71781317312679,
+              "elu": 0.9849773450359249,
+              "heapUsedMB": 122.26422119140625,
+              "heapPeakMB": 161.25615692138672,
+              "sessGet": 0,
+              "sessSet": 15525,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 15525,
+              "rlIncrement": 15525,
+              "rlDecrement": 0,
+              "gcCount": 23,
+              "gcMs": 105.44346600584686
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.08,
+              "requests": 14822,
+              "rps": 2437.828947368421,
+              "p50": 12.260621,
+              "p95": 18.10766,
+              "p99": 21.87211,
+              "max": 37.599215,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 14822,
+              "status": {
+                "200": 14822
+              }
+            },
+            "server": {
+              "pid": 287269,
+              "wallMs": 6081.902341999999,
+              "cpuUserMs": 6072.131,
+              "cpuSystemMs": 842.33,
+              "cpuPct": 113.68911585854597,
+              "elu": 0.9855426495730348,
+              "heapUsedMB": 131.61556243896484,
+              "heapPeakMB": 157.46990203857422,
+              "sessGet": 0,
+              "sessSet": 14822,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 14822,
+              "rlIncrement": 14822,
+              "rlDecrement": 0,
+              "gcCount": 22,
+              "gcMs": 101.85639399662614
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "B1a",
+      "name": "GET anonymous with cookie",
+      "runs": {
+        "base": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.143,
+              "requests": 6773,
+              "rps": 1102.555754517337,
+              "p50": 23.058828,
+              "p95": 57.547552,
+              "p99": 77.174194,
+              "max": 218.496953,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 6773,
+              "status": {
+                "200": 6773
+              }
+            },
+            "server": {
+              "pid": 287477,
+              "wallMs": 6144.886624000001,
+              "cpuUserMs": 5459.745,
+              "cpuSystemMs": 658.483,
+              "cpuPct": 99.56616573044846,
+              "elu": 0.9745869361869389,
+              "heapUsedMB": 67.81069946289062,
+              "heapPeakMB": 167.6917724609375,
+              "sessGet": 6773,
+              "sessSet": 6773,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 6773,
+              "backendWrite": 6773,
+              "rlIncrement": 6773,
+              "rlDecrement": 0,
+              "gcCount": 19,
+              "gcMs": 147.5313670039177
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.095,
+              "requests": 9450,
+              "rps": 1550.4511894995899,
+              "p50": 19.732096,
+              "p95": 25.958661,
+              "p99": 30.595453,
+              "max": 105.867843,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 9450,
+              "status": {
+                "200": 9450
+              }
+            },
+            "server": {
+              "pid": 288202,
+              "wallMs": 6096.55911,
+              "cpuUserMs": 6489.619,
+              "cpuSystemMs": 716.974,
+              "cpuPct": 118.20754740455554,
+              "elu": 0.986159145035857,
+              "heapUsedMB": 88.86650085449219,
+              "heapPeakMB": 192.01939392089844,
+              "sessGet": 9450,
+              "sessSet": 9450,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 9450,
+              "backendWrite": 9450,
+              "rlIncrement": 9450,
+              "rlDecrement": 0,
+              "gcCount": 24,
+              "gcMs": 93.16007199138403
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.102,
+              "requests": 9126,
+              "rps": 1495.575221238938,
+              "p50": 19.987204,
+              "p95": 29.36491,
+              "p99": 35.59777,
+              "max": 86.043789,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 9126,
+              "status": {
+                "200": 9126
+              }
+            },
+            "server": {
+              "pid": 288361,
+              "wallMs": 6103.918832,
+              "cpuUserMs": 6470.336,
+              "cpuSystemMs": 736.298,
+              "cpuPct": 118.06569186698516,
+              "elu": 0.9853078203458814,
+              "heapUsedMB": 99.54434204101562,
+              "heapPeakMB": 193.4842529296875,
+              "sessGet": 9126,
+              "sessSet": 9126,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 9126,
+              "backendWrite": 9126,
+              "rlIncrement": 9126,
+              "rlDecrement": 0,
+              "gcCount": 23,
+              "gcMs": 103.75605599582195
+            }
+          }
+        ],
+        "new": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.082,
+              "requests": 9737,
+              "rps": 1600.953633673134,
+              "p50": 18.814379,
+              "p95": 26.358439,
+              "p99": 32.160504,
+              "max": 45.773743,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 9737,
+              "status": {
+                "200": 9737
+              }
+            },
+            "server": {
+              "pid": 287858,
+              "wallMs": 6084.125956999999,
+              "cpuUserMs": 6350.168,
+              "cpuSystemMs": 749.205,
+              "cpuPct": 116.68681829034003,
+              "elu": 0.9853792303296701,
+              "heapUsedMB": 88.14177703857422,
+              "heapPeakMB": 193.9894790649414,
+              "sessGet": 9737,
+              "sessSet": 9737,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 9737,
+              "backendWrite": 9737,
+              "rlIncrement": 9737,
+              "rlDecrement": 0,
+              "gcCount": 23,
+              "gcMs": 96.04140100441873
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.092,
+              "requests": 9321,
+              "rps": 1530.0393959290875,
+              "p50": 19.119834,
+              "p95": 30.556483,
+              "p99": 40.176331,
+              "max": 48.905431,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 9321,
+              "status": {
+                "200": 9321
+              }
+            },
+            "server": {
+              "pid": 288051,
+              "wallMs": 6093.579562999999,
+              "cpuUserMs": 6323.607,
+              "cpuSystemMs": 736.943,
+              "cpuPct": 115.86867664568476,
+              "elu": 0.9843301712298325,
+              "heapUsedMB": 94.43846893310547,
+              "heapPeakMB": 190.43218231201172,
+              "sessGet": 9321,
+              "sessSet": 9321,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 9321,
+              "backendWrite": 9321,
+              "rlIncrement": 9321,
+              "rlDecrement": 0,
+              "gcCount": 22,
+              "gcMs": 93.28382300399244
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.073,
+              "requests": 9749,
+              "rps": 1605.3021570887533,
+              "p50": 18.951496,
+              "p95": 24.969083,
+              "p99": 30.842994,
+              "max": 88.572992,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 9749,
+              "status": {
+                "200": 9749
+              }
+            },
+            "server": {
+              "pid": 288544,
+              "wallMs": 6074.484906999999,
+              "cpuUserMs": 6392.224,
+              "cpuSystemMs": 726.157,
+              "cpuPct": 117.1849318745867,
+              "elu": 0.9876776464167355,
+              "heapUsedMB": 111.54072570800781,
+              "heapPeakMB": 158.52005767822266,
+              "sessGet": 9749,
+              "sessSet": 9749,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 9749,
+              "backendWrite": 9749,
+              "rlIncrement": 9749,
+              "rlDecrement": 0,
+              "gcCount": 23,
+              "gcMs": 97.08969500660896
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "B4",
+      "name": "GET with logged-in session",
+      "runs": {
+        "base": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.078,
+              "requests": 8695,
+              "rps": 1430.5692662059887,
+              "p50": 21.400694,
+              "p95": 27.862734,
+              "p99": 32.172505,
+              "max": 78.729672,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 8695
+              }
+            },
+            "server": {
+              "pid": 288704,
+              "wallMs": 6078.901644,
+              "cpuUserMs": 6173.834,
+              "cpuSystemMs": 730.558,
+              "cpuPct": 113.57959717632176,
+              "elu": 0.9866066103858624,
+              "heapUsedMB": 158.28192901611328,
+              "heapPeakMB": 177.69357299804688,
+              "sessGet": 8695,
+              "sessSet": 8695,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 8695,
+              "backendWrite": 8695,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 21,
+              "gcMs": 92.7603840008378
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.093,
+              "requests": 9827,
+              "rps": 1612.8344001312983,
+              "p50": 19.022555,
+              "p95": 24.532029,
+              "p99": 30.114715,
+              "max": 94.223633,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 9827
+              }
+            },
+            "server": {
+              "pid": 289228,
+              "wallMs": 6094.163594,
+              "cpuUserMs": 6341.776,
+              "cpuSystemMs": 708.993,
+              "cpuPct": 115.69707460662568,
+              "elu": 0.9864273980820089,
+              "heapUsedMB": 100.44905090332031,
+              "heapPeakMB": 157.5418243408203,
+              "sessGet": 9827,
+              "sessSet": 9827,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 9827,
+              "backendWrite": 9827,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 25,
+              "gcMs": 92.52056200243533
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.076,
+              "requests": 10018,
+              "rps": 1648.7820934825545,
+              "p50": 18.648964,
+              "p95": 23.920204,
+              "p99": 28.403127,
+              "max": 49.392598,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 10018
+              }
+            },
+            "server": {
+              "pid": 289408,
+              "wallMs": 6077.9692319999995,
+              "cpuUserMs": 6337.174,
+              "cpuSystemMs": 704.885,
+              "cpuPct": 115.86203765106524,
+              "elu": 0.9865567571517802,
+              "heapUsedMB": 146.85355377197266,
+              "heapPeakMB": 189.90509033203125,
+              "sessGet": 10018,
+              "sessSet": 10018,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 10018,
+              "backendWrite": 10018,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 24,
+              "gcMs": 90.36336099542677
+            }
+          }
+        ],
+        "new": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.077,
+              "requests": 14496,
+              "rps": 2385.3875267401677,
+              "p50": 12.765666,
+              "p95": 17.214206,
+              "p99": 20.492003,
+              "max": 30.446906,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 14496
+              }
+            },
+            "server": {
+              "pid": 288934,
+              "wallMs": 6079.25878,
+              "cpuUserMs": 6405.646,
+              "cpuSystemMs": 659.831,
+              "cpuPct": 116.22267213306554,
+              "elu": 0.9861292784614294,
+              "heapUsedMB": 62.49981689453125,
+              "heapPeakMB": 191.5590057373047,
+              "sessGet": 14496,
+              "sessSet": 0,
+              "sessTouch": 14496,
+              "sessDestroy": 0,
+              "backendRead": 14496,
+              "backendWrite": 0,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 26,
+              "gcMs": 95.12954400107265
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.08,
+              "requests": 14130,
+              "rps": 2324.0131578947367,
+              "p50": 13.016703,
+              "p95": 18.127328,
+              "p99": 22.99293,
+              "max": 99.616284,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 14130
+              }
+            },
+            "server": {
+              "pid": 289081,
+              "wallMs": 6082.4109229999995,
+              "cpuUserMs": 6441.287,
+              "cpuSystemMs": 585.054,
+              "cpuPct": 115.51901193374864,
+              "elu": 0.9853726858259084,
+              "heapUsedMB": 107.66712951660156,
+              "heapPeakMB": 157.9645233154297,
+              "sessGet": 14130,
+              "sessSet": 0,
+              "sessTouch": 14130,
+              "sessDestroy": 0,
+              "backendRead": 14130,
+              "backendWrite": 0,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 26,
+              "gcMs": 96.53022900223732
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.078,
+              "requests": 12834,
+              "rps": 2111.5498519249754,
+              "p50": 13.921564,
+              "p95": 22.166271,
+              "p99": 29.13377,
+              "max": 49.313294,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 12834
+              }
+            },
+            "server": {
+              "pid": 289553,
+              "wallMs": 6079.709302000001,
+              "cpuUserMs": 6373.903,
+              "cpuSystemMs": 636.472,
+              "cpuPct": 115.30773350781499,
+              "elu": 0.9864805389159224,
+              "heapUsedMB": 93.08135223388672,
+              "heapPeakMB": 192.25584411621094,
+              "sessGet": 12834,
+              "sessSet": 0,
+              "sessTouch": 12834,
+              "sessDestroy": 0,
+              "backendRead": 12834,
+              "backendWrite": 0,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 23,
+              "gcMs": 103.81780099868774
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "B5",
+      "name": "Login + session creation",
+      "runs": {
+        "base": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.075,
+              "requests": 12114,
+              "rps": 1994.074074074074,
+              "p50": 14.373766,
+              "p95": 24.22296,
+              "p99": 33.439138,
+              "max": 147.302891,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 12114,
+              "status": {
+                "200": 12114
+              }
+            },
+            "server": {
+              "pid": 289743,
+              "wallMs": 6076.757037000001,
+              "cpuUserMs": 6057.978,
+              "cpuSystemMs": 777.701,
+              "cpuPct": 112.48893049992117,
+              "elu": 0.9854676037826449,
+              "heapUsedMB": 73.03271484375,
+              "heapPeakMB": 198.8153305053711,
+              "sessGet": 0,
+              "sessSet": 12114,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 12114,
+              "rlIncrement": 12114,
+              "rlDecrement": 0,
+              "gcCount": 20,
+              "gcMs": 96.9925679937005
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.074,
+              "requests": 12679,
+              "rps": 2087.421797826803,
+              "p50": 14.1011,
+              "p95": 21.438023,
+              "p99": 32.768618,
+              "max": 79.215907,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 12679,
+              "status": {
+                "200": 12679
+              }
+            },
+            "server": {
+              "pid": 290342,
+              "wallMs": 6076.3559030000015,
+              "cpuUserMs": 5960.844,
+              "cpuSystemMs": 778.246,
+              "cpuPct": 110.90676891840381,
+              "elu": 0.9868204373889026,
+              "heapUsedMB": 130.1233673095703,
+              "heapPeakMB": 163.27249908447266,
+              "sessGet": 0,
+              "sessSet": 12679,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 12679,
+              "rlIncrement": 12679,
+              "rlDecrement": 0,
+              "gcCount": 21,
+              "gcMs": 118.41128399781883
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.078,
+              "requests": 13190,
+              "rps": 2170.1217505758473,
+              "p50": 13.609589,
+              "p95": 20.59056,
+              "p99": 26.261282,
+              "max": 144.743013,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 13190,
+              "status": {
+                "200": 13190
+              }
+            },
+            "server": {
+              "pid": 290501,
+              "wallMs": 6080.23141,
+              "cpuUserMs": 6093.548,
+              "cpuSystemMs": 749.001,
+              "cpuPct": 112.53764106323709,
+              "elu": 0.9855075955025141,
+              "heapUsedMB": 139.5999526977539,
+              "heapPeakMB": 156.41551208496094,
+              "sessGet": 0,
+              "sessSet": 13190,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 13190,
+              "rlIncrement": 13190,
+              "rlDecrement": 0,
+              "gcCount": 22,
+              "gcMs": 100.65874400362372
+            }
+          }
+        ],
+        "new": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.072,
+              "requests": 14456,
+              "rps": 2380.764163372859,
+              "p50": 12.391348,
+              "p95": 19.441074,
+              "p99": 24.8616,
+              "max": 59.730792,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 14456,
+              "status": {
+                "200": 14456
+              }
+            },
+            "server": {
+              "pid": 290004,
+              "wallMs": 6073.955827,
+              "cpuUserMs": 6056.635,
+              "cpuSystemMs": 821.405,
+              "cpuPct": 113.23822885615465,
+              "elu": 0.9877285907988523,
+              "heapUsedMB": 120.37667083740234,
+              "heapPeakMB": 184.69086456298828,
+              "sessGet": 0,
+              "sessSet": 14456,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 14456,
+              "rlIncrement": 14456,
+              "rlDecrement": 0,
+              "gcCount": 22,
+              "gcMs": 100.04885099828243
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.077,
+              "requests": 12813,
+              "rps": 2108.441665295376,
+              "p50": 13.907457,
+              "p95": 22.757278,
+              "p99": 29.796809,
+              "max": 69.764562,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 12813,
+              "status": {
+                "200": 12813
+              }
+            },
+            "server": {
+              "pid": 290152,
+              "wallMs": 6077.840860999999,
+              "cpuUserMs": 6026.654,
+              "cpuSystemMs": 777.72,
+              "cpuPct": 111.95380326033188,
+              "elu": 0.9859284995765921,
+              "heapUsedMB": 141.13553619384766,
+              "heapPeakMB": 153.91820526123047,
+              "sessGet": 0,
+              "sessSet": 12813,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 12813,
+              "rlIncrement": 12813,
+              "rlDecrement": 0,
+              "gcCount": 19,
+              "gcMs": 104.35013199783862
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.073,
+              "requests": 14393,
+              "rps": 2369.9983533673635,
+              "p50": 12.777731,
+              "p95": 17.795921,
+              "p99": 22.051425,
+              "max": 99.24531,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 14393,
+              "status": {
+                "200": 14393
+              }
+            },
+            "server": {
+              "pid": 290687,
+              "wallMs": 6075.323697,
+              "cpuUserMs": 6043.566,
+              "cpuSystemMs": 806.023,
+              "cpuPct": 112.74442880109142,
+              "elu": 0.9868460689062017,
+              "heapUsedMB": 129.89896392822266,
+              "heapPeakMB": 147.73331451416016,
+              "sessGet": 0,
+              "sessSet": 14393,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 0,
+              "backendWrite": 14393,
+              "rlIncrement": 14393,
+              "rlDecrement": 0,
+              "gcCount": 21,
+              "gcMs": 97.21167400106788
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "B6",
+      "name": "ACL + RequestContext + VTS",
+      "runs": {
+        "base": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.083,
+              "requests": 9211,
+              "rps": 1514.2199572579318,
+              "p50": 20.42696,
+              "p95": 25.817798,
+              "p99": 28.88537,
+              "max": 70.19687,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 9211
+              }
+            },
+            "server": {
+              "pid": 290851,
+              "wallMs": 6084.985183999999,
+              "cpuUserMs": 6311.006,
+              "cpuSystemMs": 704.333,
+              "cpuPct": 115.2893357644698,
+              "elu": 0.9860919126171417,
+              "heapUsedMB": 145.77257537841797,
+              "heapPeakMB": 194.89418029785156,
+              "sessGet": 9211,
+              "sessSet": 9211,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 9211,
+              "backendWrite": 9211,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 23,
+              "gcMs": 91.81486100703478
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.08,
+              "requests": 9138,
+              "rps": 1502.9605263157894,
+              "p50": 20.48458,
+              "p95": 26.635306,
+              "p99": 30.589997,
+              "max": 53.961323,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 9138
+              }
+            },
+            "server": {
+              "pid": 291349,
+              "wallMs": 6081.796651999999,
+              "cpuUserMs": 6082.536,
+              "cpuSystemMs": 938.7,
+              "cpuPct": 115.44674052347781,
+              "elu": 0.9862044447359604,
+              "heapUsedMB": 192.24933624267578,
+              "heapPeakMB": 188.4318084716797,
+              "sessGet": 9138,
+              "sessSet": 9138,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 9138,
+              "backendWrite": 9138,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 22,
+              "gcMs": 92.85731500014663
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.079,
+              "requests": 9266,
+              "rps": 1524.2638591873665,
+              "p50": 20.136506,
+              "p95": 26.070222,
+              "p99": 30.105427,
+              "max": 41.85684,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 9266
+              }
+            },
+            "server": {
+              "pid": 291511,
+              "wallMs": 6081.010832,
+              "cpuUserMs": 6280.551,
+              "cpuSystemMs": 752.754,
+              "cpuPct": 115.66012944737342,
+              "elu": 0.986026906207574,
+              "heapUsedMB": 147.14149475097656,
+              "heapPeakMB": 191.02072143554688,
+              "sessGet": 9266,
+              "sessSet": 9266,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 9266,
+              "backendWrite": 9266,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 23,
+              "gcMs": 93.12154699862003
+            }
+          }
+        ],
+        "new": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.08,
+              "requests": 13749,
+              "rps": 2261.3486842105262,
+              "p50": 13.302813,
+              "p95": 19.142695,
+              "p99": 24.904046,
+              "max": 89.645662,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 13749
+              }
+            },
+            "server": {
+              "pid": 291008,
+              "wallMs": 6082.685931,
+              "cpuUserMs": 6443.168,
+              "cpuSystemMs": 625.776,
+              "cpuPct": 116.21418695931023,
+              "elu": 0.9859937637060042,
+              "heapUsedMB": 98.58740234375,
+              "heapPeakMB": 159.80693817138672,
+              "sessGet": 13749,
+              "sessSet": 0,
+              "sessTouch": 13749,
+              "sessDestroy": 0,
+              "backendRead": 13749,
+              "backendWrite": 0,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 26,
+              "gcMs": 92.74758400022984
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.082,
+              "requests": 13353,
+              "rps": 2195.494902992437,
+              "p50": 13.717773,
+              "p95": 19.797037,
+              "p99": 24.579631,
+              "max": 64.461253,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 13353
+              }
+            },
+            "server": {
+              "pid": 291186,
+              "wallMs": 6083.8703399999995,
+              "cpuUserMs": 6427.695,
+              "cpuSystemMs": 588.112,
+              "cpuPct": 115.31815452858582,
+              "elu": 0.9857373293911886,
+              "heapUsedMB": 118.34053039550781,
+              "heapPeakMB": 162.65975952148438,
+              "sessGet": 13353,
+              "sessSet": 0,
+              "sessTouch": 13353,
+              "sessDestroy": 0,
+              "backendRead": 13353,
+              "backendWrite": 0,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 25,
+              "gcMs": 100.42295100167394
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.091,
+              "requests": 13571,
+              "rps": 2228.0413725168282,
+              "p50": 13.735055,
+              "p95": 18.617965,
+              "p99": 22.758776,
+              "max": 31.034842,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 0,
+              "status": {
+                "200": 13571
+              }
+            },
+            "server": {
+              "pid": 291670,
+              "wallMs": 6093.2387770000005,
+              "cpuUserMs": 6028.399,
+              "cpuSystemMs": 1013.381,
+              "cpuPct": 115.56711065682235,
+              "elu": 0.9837721748139864,
+              "heapUsedMB": 84.81255340576172,
+              "heapPeakMB": 161.80055236816406,
+              "sessGet": 13571,
+              "sessSet": 0,
+              "sessTouch": 13571,
+              "sessDestroy": 0,
+              "backendRead": 13571,
+              "backendWrite": 0,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 26,
+              "gcMs": 93.13055800646544
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "B9",
+      "name": "Static file (20 KB)",
+      "runs": {
+        "base": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.108,
+              "requests": 7168,
+              "rps": 1173.5428945645056,
+              "p50": 24.070753,
+              "p95": 45.136395,
+              "p99": 64.021941,
+              "max": 96.203653,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 7168,
+              "status": {
+                "200": 7168
+              }
+            },
+            "server": {
+              "pid": 291820,
+              "wallMs": 6110.327343000001,
+              "cpuUserMs": 5765.569,
+              "cpuSystemMs": 1086.769,
+              "cpuPct": 112.14355001536941,
+              "elu": 0.9827608430256866,
+              "heapUsedMB": 155.75537109375,
+              "heapPeakMB": 174.51278686523438,
+              "sessGet": 7168,
+              "sessSet": 7168,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 7168,
+              "backendWrite": 7168,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 18,
+              "gcMs": 73.77583100274205
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.097,
+              "requests": 7482,
+              "rps": 1227.1608988026899,
+              "p50": 23.429821,
+              "p95": 37.195909,
+              "p99": 45.747958,
+              "max": 61.435884,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 7482,
+              "status": {
+                "200": 7482
+              }
+            },
+            "server": {
+              "pid": 292279,
+              "wallMs": 6099.015178,
+              "cpuUserMs": 6180.131,
+              "cpuSystemMs": 974.471,
+              "cpuPct": 117.30749623000855,
+              "elu": 0.9832844693856415,
+              "heapUsedMB": 172.6247100830078,
+              "heapPeakMB": 174.68585205078125,
+              "sessGet": 7482,
+              "sessSet": 7482,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 7482,
+              "backendWrite": 7482,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 18,
+              "gcMs": 78.43192300200462
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.09,
+              "requests": 7692,
+              "rps": 1263.0541871921182,
+              "p50": 23.708064,
+              "p95": 35.374838,
+              "p99": 42.303937,
+              "max": 77.333342,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 7692,
+              "status": {
+                "200": 7692
+              }
+            },
+            "server": {
+              "pid": 292453,
+              "wallMs": 6091.697408000001,
+              "cpuUserMs": 6082.068,
+              "cpuSystemMs": 1099.574,
+              "cpuPct": 117.89229699046797,
+              "elu": 0.9874862260236712,
+              "heapUsedMB": 169.81228637695312,
+              "heapPeakMB": 178.09925079345703,
+              "sessGet": 7692,
+              "sessSet": 7692,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 7692,
+              "backendWrite": 7692,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 19,
+              "gcMs": 78.61971700005233
+            }
+          }
+        ],
+        "new": [
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.08,
+              "requests": 7426,
+              "rps": 1221.3815789473683,
+              "p50": 22.092191,
+              "p95": 48.30121,
+              "p99": 56.732427,
+              "max": 74.875274,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 7426,
+              "status": {
+                "200": 7426
+              }
+            },
+            "server": {
+              "pid": 291980,
+              "wallMs": 6081.233048999999,
+              "cpuUserMs": 6141.544,
+              "cpuSystemMs": 983.512,
+              "cpuPct": 117.16465957790663,
+              "elu": 0.9860110665624031,
+              "heapUsedMB": 107.92718505859375,
+              "heapPeakMB": 147.8957977294922,
+              "sessGet": 7426,
+              "sessSet": 7426,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 7426,
+              "backendWrite": 7426,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 18,
+              "gcMs": 80.58090300485492
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.112,
+              "requests": 7942,
+              "rps": 1299.4109947643979,
+              "p50": 22.009107,
+              "p95": 38.966333,
+              "p99": 49.525694,
+              "max": 65.281995,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 7942,
+              "status": {
+                "200": 7942
+              }
+            },
+            "server": {
+              "pid": 292137,
+              "wallMs": 6113.745292999999,
+              "cpuUserMs": 6137.781,
+              "cpuSystemMs": 1020.159,
+              "cpuPct": 117.07946041186183,
+              "elu": 0.9806614552901209,
+              "heapUsedMB": 180.4591827392578,
+              "heapPeakMB": 172.32899475097656,
+              "sessGet": 7942,
+              "sessSet": 7942,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 7942,
+              "backendWrite": 7942,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 18,
+              "gcMs": 73.51015799865127
+            }
+          },
+          {
+            "result": {
+              "connections": 32,
+              "durationS": 6.092,
+              "requests": 8168,
+              "rps": 1340.7747866053842,
+              "p50": 21.329288,
+              "p95": 38.002222,
+              "p99": 45.840775,
+              "max": 66.905432,
+              "errors": 0,
+              "non2xx": 0,
+              "setCookie": 8168,
+              "status": {
+                "200": 8168
+              }
+            },
+            "server": {
+              "pid": 292609,
+              "wallMs": 6093.847291000001,
+              "cpuUserMs": 6116.082,
+              "cpuSystemMs": 991.267,
+              "cpuPct": 116.63155738242472,
+              "elu": 0.9830103603811047,
+              "heapUsedMB": 161.13970184326172,
+              "heapPeakMB": 172.5699920654297,
+              "sessGet": 8168,
+              "sessSet": 8168,
+              "sessTouch": 0,
+              "sessDestroy": 0,
+              "backendRead": 8168,
+              "backendWrite": 8168,
+              "rlIncrement": 0,
+              "rlDecrement": 0,
+              "gcCount": 19,
+              "gcMs": 79.23887899331748
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

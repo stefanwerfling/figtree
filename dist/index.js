@@ -67,6 +67,7 @@ export { createBruteForceProtection } from './Server/HttpServer/Routes/BruteForc
 export { Session } from './Server/HttpServer/Session.js';
 export { SharedStoreSessionStore } from './Server/HttpServer/SharedStoreSessionStore.js';
 export { DbSessionStore } from './Server/HttpServer/DbSessionStore.js';
+export { SessionTouchThrottle } from './Server/HttpServer/SessionTouchThrottle.js';
 export { SharedStoreRateLimitStore } from './Server/HttpServer/SharedStoreRateLimitStore.js';
 export { HttpRouteLoader } from './Server/HttpServer/HttpRouteLoader.js';
 export { BaseHttpServer } from './Server/HttpServer/BaseHttpServer.js';

@@ -2,3 +2,5 @@
 **/node_modules/
 examples/**/dist/
 .mcp.json
+# benchmark CPU profiles (large, regenerate with --cpu-prof)
+bench/results/prof/
