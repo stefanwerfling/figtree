@@ -1,7 +1,10 @@
 import { DBHelper } from './DBHelper.js';
 export class DBRepositoryBase {
     static _instance = new Map();
-    _repository;
+    _target;
+    get _repository() {
+        return DBHelper.getRepository(this._target);
+    }
     static getSingleInstance(target) {
         if (!DBRepositoryBase._instance.has(this.REGISTER_NAME)) {
             DBRepositoryBase._instance.set(this.REGISTER_NAME, new this(target));
@@ -9,7 +12,7 @@ export class DBRepositoryBase {
         return DBRepositoryBase._instance.get(this.REGISTER_NAME);
     }
     constructor(target) {
-        this._repository = DBHelper.getRepository(target);
+        this._target = target;
     }
     async countAll() {
         const repository = await this._repository;

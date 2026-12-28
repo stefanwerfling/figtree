@@ -61,6 +61,8 @@ All notable changes to this project are documented in this file.
 - `createBruteForceProtection()` without `name` now auto-numbers its counter prefix (`bf1`, `bf2`, …). Behaviour without a cluster is unchanged.
 
 ---
+- **Fix:** MariaDB repository singletons (`DBRepository`, `DBRepositoryUnid`, `DBRepositoryBase`) no longer cache the TypeORM repository from construction time. `_repository` is now a getter that resolves against the current DataSource (`await this._repository` keeps working). Before, a repository stayed bound to the DataSource that existed when its singleton was created: after `stop()` → `start()` it failed permanently with `Connection is not established`, and a singleton created before `DBHelper.init()` stayed rejected forever and raised an unhandled rejection. Reproduced against MariaDB 11.8.
+- **Fix:** `DBHelper.init()` closes the DataSource it replaces (repeated `start()` after a failed health check leaked the old connection pool). If the new DataSource fails to initialize, the old one is kept.
 
 ## [1.1.0] - 2026-06-10
 

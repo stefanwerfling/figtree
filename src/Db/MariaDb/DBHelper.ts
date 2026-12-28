@@ -44,10 +44,19 @@ export class DBHelper {
 
         DBHelper._options.set(name, options);
 
+        const previous = DBHelper._sources.get(name);
         const dataSource = new DataSource(options);
         await dataSource.initialize();
 
         DBHelper._sources.set(name, dataSource);
+
+        // A repeated init (service restart, health-check recovery) replaces the
+        // source; close the old one so its connection pool does not leak.
+        if (previous && previous !== dataSource && previous.isInitialized) {
+            await previous.destroy().catch((err: unknown) => {
+                console.warn(`⚠️ Closing the replaced DataSource '${name}' failed`, err);
+            });
+        }
     }
 
     private static async ensureInitialized(

@@ -15,10 +15,22 @@ export abstract class DBRepositoryUnid<T extends DBBaseEntityUnid> {
     protected static _instance: Map<string, DBRepositoryUnid<any>> = new Map();
 
     /**
-     * repository for T
-     * @private
+     * entity target of this repository
+     * @protected
      */
-    protected readonly _repository: Promise<Repository<T>>;
+    protected readonly _target: EntityTarget<T>;
+
+    /**
+     * Repository for T, resolved against the DataSource that is current at the
+     * time of the access. It is deliberately not cached: after DBHelper.init()
+     * or closeAllSources() (service restart, health-check recovery) a cached
+     * repository would keep using the old, possibly destroyed DataSource, and a
+     * repository created before DBHelper.init() would stay rejected forever.
+     * @protected
+     */
+    protected get _repository(): Promise<Repository<T>> {
+        return DBHelper.getRepository(this._target);
+    }
 
     /**
      * Get Single Instance
@@ -42,7 +54,7 @@ export abstract class DBRepositoryUnid<T extends DBBaseEntityUnid> {
      * @param {DBBaseEntityUnid} target
      */
     protected constructor(target: EntityTarget<T>) {
-        this._repository = DBHelper.getRepository(target);
+        this._target = target;
     }
 
     /**

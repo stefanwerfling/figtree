@@ -2,7 +2,8 @@ import { DeepPartial, DeleteResult, EntityTarget, Repository } from 'typeorm';
 import { DBBaseEntityUnid } from './DBBaseEntityUnid.js';
 export declare abstract class DBRepositoryUnid<T extends DBBaseEntityUnid> {
     protected static _instance: Map<string, DBRepositoryUnid<any>>;
-    protected readonly _repository: Promise<Repository<T>>;
+    protected readonly _target: EntityTarget<T>;
+    protected get _repository(): Promise<Repository<T>>;
     protected static getSingleInstance<S extends DBRepositoryUnid<any>, TEntityUnid extends DBBaseEntityUnid>(this: {
         new (target: EntityTarget<TEntityUnid>): S;
         REGISTER_NAME: string;

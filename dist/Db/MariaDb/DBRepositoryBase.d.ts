@@ -1,7 +1,8 @@
 import { BaseEntity, DeepPartial, EntityTarget, Repository } from 'typeorm';
 export declare abstract class DBRepositoryBase<T extends BaseEntity> {
     protected static _instance: Map<string, DBRepositoryBase<any>>;
-    protected readonly _repository: Promise<Repository<T>>;
+    protected readonly _target: EntityTarget<T>;
+    protected get _repository(): Promise<Repository<T>>;
     protected static getSingleInstance<S extends DBRepositoryBase<any>, TEntity extends BaseEntity>(this: {
         new (target: EntityTarget<TEntity>): S;
         REGISTER_NAME: string;

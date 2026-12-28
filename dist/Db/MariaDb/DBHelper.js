@@ -10,9 +10,15 @@ export class DBHelper {
             name = options.name;
         }
         DBHelper._options.set(name, options);
+        const previous = DBHelper._sources.get(name);
         const dataSource = new DataSource(options);
         await dataSource.initialize();
         DBHelper._sources.set(name, dataSource);
+        if (previous && previous !== dataSource && previous.isInitialized) {
+            await previous.destroy().catch((err) => {
+                console.warn(`⚠️ Closing the replaced DataSource '${name}' failed`, err);
+            });
+        }
     }
     static async ensureInitialized(name, retries = 5, delayMs = 3000) {
         let dataSource = DBHelper._sources.get(name);
