@@ -68,6 +68,39 @@ describe.skipIf(SKIP_MARIADB)('MariaDB (typeorm + mysql2)', () => {
         await DBHelper.closeAllSources();
     });
 
+    it('the migrated schema matches the entities (synchronize has nothing to change)', async() => {
+        const dataSource = await DBHelper.getDataSource();
+        const pending = await dataSource.driver.createSchemaBuilder().log();
+
+        // Known no-op: with the `mysql` driver type typeorm compares MariaDB's `CURRENT_TIMESTAMP()` with its own
+        // `CURRENT_TIMESTAMP` and re-states the identical column definition (DDL and rows stay unchanged).
+        const noop = 'ALTER TABLE `db_setup_state` CHANGE `appliedAt` `appliedAt` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP';
+
+        expect(pending.upQueries.map((q) => q.query).filter((q) => q !== noop)).toEqual([]);
+    });
+
+    it('a restart with synchronize: true keeps the sessions and their unid', async() => {
+        const repo = HttpSessionRepository.getInstance();
+        const user = '22222222-2222-2222-2222-222222222222';
+        await repo.write('sid-sync-1', user, '{"s":1}', 9_000);
+        await repo.write('sid-sync-2', user, '{"s":2}', 9_000);
+        const unid = (await repo.findValid('sid-sync-1', 0))?.unid;
+
+        await DBHelper.init({
+            ...mariaDbTestOptions(),
+            entities: [HttpSession, DbSetupState, TestItem],
+            migrations: [CreateTableDbSetupState0000000000001, CreateTableHttpSession0000000000002],
+            migrationsRun: true,
+            synchronize: true
+        });
+
+        const row = await repo.findValid('sid-sync-1', 0);
+        expect(row?.data).toBe('{"s":1}');
+        expect(row?.unid).toBe(unid);
+        expect(unid).toMatch(/^[0-9a-f-]{36}$/u);
+        expect(await repo.removeByUser(user)).toBe(2);
+    });
+
     it('runs both migrations exactly once', async() => {
         const dataSource = await DBHelper.getDataSource();
         const rows = await dataSource.query('SELECT `name` FROM `migrations` ORDER BY `timestamp`');

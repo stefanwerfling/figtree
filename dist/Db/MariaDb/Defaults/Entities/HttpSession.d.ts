@@ -1,5 +1,6 @@
-import { DBBaseEntityUnid } from '../../DBBaseEntityUnid.js';
-export declare class HttpSession extends DBBaseEntityUnid {
+import { BaseEntity } from 'typeorm';
+export declare class HttpSession extends BaseEntity {
+    unid: string;
     sid: string;
     user_unid: string;
     data: string;

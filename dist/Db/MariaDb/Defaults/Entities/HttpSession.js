@@ -7,21 +7,25 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-import { DBBaseEntityUnid } from '../../DBBaseEntityUnid.js';
-import { Column, Entity, Index } from 'typeorm';
-let HttpSession = class HttpSession extends DBBaseEntityUnid {
+import { BaseEntity, Column, Entity, Index, PrimaryColumn } from 'typeorm';
+let HttpSession = class HttpSession extends BaseEntity {
+    unid;
     sid;
     user_unid;
     data;
     expires_at;
 };
 __decorate([
-    Index({ unique: true }),
+    PrimaryColumn({ type: 'char', length: 36 }),
+    __metadata("design:type", String)
+], HttpSession.prototype, "unid", void 0);
+__decorate([
+    Index('idx_http_session_sid', { unique: true }),
     Column({ type: 'varchar', length: 128 }),
     __metadata("design:type", String)
 ], HttpSession.prototype, "sid", void 0);
 __decorate([
-    Index(),
+    Index('idx_http_session_user'),
     Column({ type: 'char', length: 36, default: '' }),
     __metadata("design:type", String)
 ], HttpSession.prototype, "user_unid", void 0);
@@ -30,7 +34,7 @@ __decorate([
     __metadata("design:type", String)
 ], HttpSession.prototype, "data", void 0);
 __decorate([
-    Index(),
+    Index('idx_http_session_expires'),
     Column({ type: 'int', unsigned: true, default: 0 }),
     __metadata("design:type", Number)
 ], HttpSession.prototype, "expires_at", void 0);
