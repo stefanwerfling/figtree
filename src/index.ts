@@ -23,7 +23,6 @@ export {SchemaHelperSwaggerIn, SchemaHelperSwaggerReturnParam, SchemaHelper} fro
 
 // Vts -----------------------------------------------------------------------------------------------------------------
 export {VtsCompileOptions, VtsSchemaCompiler} from './VtsExtend/VtsSchemaCompiler.js';
-export {VtsArrayMode, VtsCheck, VtsCompiledSchema} from './VtsExtend/VtsCompiledSchema.js';
 export {VtsSchemaValidate} from './VtsExtend/VtsSchemaValidate.js';
 export {VtsSchemaError} from './VtsExtend/VtsSchemaError.js';
 

@@ -263,7 +263,7 @@ export class MyRoute extends DefaultRoute {
 
 ### Compiled schema validation
 
-Route and WebSocket schemas are validated through `VtsSchemaCompiler`: on first use a schema is compiled into closures (2–6× faster for valid data, measured on typical bodies and lists). Results and error lists are the same as vts — for invalid data vts validates again and collects the errors, unknown schema classes always use their own `validate()`.
+Route and WebSocket schemas are validated through `VtsSchemaCompiler` (on top of vts `SchemaCompiler`, see the vts `doc/compiler.md`): on first use a schema is compiled into closures (2–6× faster for valid data, measured on typical bodies and lists). Results and error lists are the same as vts — for invalid data vts validates again and collects the errors, unknown schema classes always use their own `validate()`.
 
 The compiler assumes the schema structure does not change at runtime and **freezes** every schema object it compiled (plus its item map / `or()` list): changing it afterwards throws a `TypeError` instead of silently validating against the old structure. Options (`strict`, `ignoreAdditionalItems`, string `test`) and enum objects are not frozen and are read on every call; `extend()` creates new objects, so extending at import time keeps working.
 
@@ -275,6 +275,8 @@ export const SchemaUserList = VtsSchemaCompiler.prepare(Vts.object({
     list: Vts.array(SchemaUser)
 }), {arrays: 'index'});
 ```
+
+With vtseditor, tick **Compiled** in the schema dialog: the generator writes `SchemaCompiler.prepare(<schema>, {arrays: 'index'})` for you. Since the compiler cache lives in vts, a schema prepared that way keeps its mode in the routes.
 
 `arrays: 'exact'` (default) walks all own keys like vts; `'index'` (≈2× faster on large arrays) checks indices only, so own non-index properties of an array (`arr.extra = 1`) are not validated — `JSON.parse` and the query parsers never create them, and `JSON.stringify` does not send them. A product that changes schemas at runtime calls `VtsSchemaCompiler.setEnabled(false)` at start.
 

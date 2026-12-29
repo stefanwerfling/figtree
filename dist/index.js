@@ -11,7 +11,6 @@ export { IPHelper } from './Utils/IPHelper.js';
 export { TtlCache } from './Utils/TtlCache.js';
 export { SchemaHelper } from './Utils/SchemaHelper.js';
 export { VtsSchemaCompiler } from './VtsExtend/VtsSchemaCompiler.js';
-export { VtsCompiledSchema } from './VtsExtend/VtsCompiledSchema.js';
 export { VtsSchemaValidate } from './VtsExtend/VtsSchemaValidate.js';
 export { VtsSchemaError } from './VtsExtend/VtsSchemaError.js';
 export { PemError } from './Crypto/Pem/PemError.js';

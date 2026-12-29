@@ -1,6 +1,6 @@
 /* eslint-disable max-classes-per-file -- test fixtures */
 import {describe, expect, it} from 'vitest';
-import {ObjectSchemaOptions, Schema, SchemaErrors, StringSchema, Vts} from 'vts';
+import {ObjectSchemaOptions, Schema, SchemaCompiler, SchemaErrors, StringSchema, Vts} from 'vts';
 import {VtsSchemaCompiler} from '../../../src/VtsExtend/VtsSchemaCompiler.js';
 
 /**
@@ -345,6 +345,13 @@ describe('VtsSchemaCompiler', () => {
         expect(VtsSchemaCompiler.compile(fast).getArrayMode()).toBe('index');
         expect(VtsSchemaCompiler.compile(exact).getArrayMode()).toBe('exact');
         expect(() => VtsSchemaCompiler.compile(fast, {arrays: 'exact'})).toThrow(/already compiled/u);
+    });
+
+    it('keeps the array mode of a schema prepared with vts SchemaCompiler (vtseditor "Compiled")', () => {
+        const schema = SchemaCompiler.prepare(Vts.array(Vts.number()), {arrays: 'index'});
+
+        expect(VtsSchemaCompiler.compile(schema).getArrayMode()).toBe('index');
+        expect(VtsSchemaCompiler.validate(schema, Object.assign([1], {extra: 'x'}), [])).toBe(true);
     });
 
     it('can be disabled', () => {

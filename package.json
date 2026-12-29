@@ -71,7 +71,7 @@
     "swagger-ui-express": "^5.0.1",
     "typeorm": "^1.1.4",
     "vite": "^8.4.6",
-    "vts": "git+https://github.com/OpenSourcePKG/vts.git#9b4ed6ac16df11e6154149fdc0095094d64beee1",
+    "vts": "git+https://github.com/OpenSourcePKG/vts.git#72533496f3904a1c40c319aaa15b68d626e88663",
     "winston": "^3.13.0",
     "winston-daily-rotate-file": "^5.0.0",
     "winston-transport": "^4.9.0",
