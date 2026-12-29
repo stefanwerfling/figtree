@@ -12,6 +12,7 @@ import { StringHelper } from '../../Utils/StringHelper.js';
 export class MariaDBService extends ServiceAbstract {
     static NAME = 'mariadb';
     static CLUSTER_LOCK_MAX_WAIT_MS = 30 * 60 * 1000;
+    static DEFAULT_CHARSET = 'utf8mb4_unicode_ci';
     _importance = ServiceImportance.Important;
     _loader;
     _setupHooks = [];
@@ -45,6 +46,21 @@ export class MariaDBService extends ServiceAbstract {
             }
         }
     }
+    _getDataSourceOptions(mysql, entities, migrations) {
+        return {
+            type: 'mysql',
+            host: mysql.host,
+            port: mysql.port,
+            username: mysql.username,
+            password: mysql.password,
+            database: mysql.database,
+            charset: this._options.charset ?? MariaDBService.DEFAULT_CHARSET,
+            entities: entities,
+            migrations: migrations,
+            migrationsRun: this._options.baseline ? false : this._options.migrationsRun ?? true,
+            synchronize: this._options.synchronize ?? true,
+        };
+    }
     async _setupDatabase(mysql) {
         const migrationsRun = this._options.migrationsRun ?? true;
         const baseline = this._options.baseline;
@@ -57,18 +73,7 @@ export class MariaDBService extends ServiceAbstract {
         if (plugin.migrations.length > 0) {
             migrations = [...new Set([...mixedListToArray(migrations), ...plugin.migrations])];
         }
-        await DBHelper.init({
-            type: 'mysql',
-            host: mysql.host,
-            port: mysql.port,
-            username: mysql.username,
-            password: mysql.password,
-            database: mysql.database,
-            entities: entities,
-            migrations: migrations,
-            migrationsRun: baseline ? false : migrationsRun,
-            synchronize: this._options.synchronize ?? true,
-        });
+        await DBHelper.init(this._getDataSourceOptions(mysql, entities, migrations));
         if (baseline && migrationsRun) {
             await DBHelper.runMigrations(undefined, baseline);
         }

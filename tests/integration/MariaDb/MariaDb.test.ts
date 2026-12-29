@@ -1,6 +1,6 @@
 /* eslint-disable max-classes-per-file */
 import {createConnection} from 'mysql2/promise';
-import {Column, Entity} from 'typeorm';
+import {Column, type DataSourceOptions, Entity} from 'typeorm';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {DBBaseEntityId} from '../../../src/Db/MariaDb/DBBaseEntityId.js';
 import {DBHelper} from '../../../src/Db/MariaDb/DBHelper.js';
@@ -11,6 +11,8 @@ import {CreateTableDbSetupState0000000000001} from '../../../src/Db/MariaDb/Defa
 import {CreateTableHttpSession0000000000002} from '../../../src/Db/MariaDb/Defaults/Migrations/HttpSession/1-C.js';
 import {DbSetupStateRepository} from '../../../src/Db/MariaDb/Defaults/Repository/DbSetupStateRepository.js';
 import {HttpSessionRepository} from '../../../src/Db/MariaDb/Defaults/Repository/HttpSessionRepository.js';
+import {MariaDBService} from '../../../src/Application/Services/MariaDBService.js';
+import {DBLoader} from '../../../src/Application/Services/MariaDBService/DBLoader.js';
 import {BoolTransformer} from '../../../src/Db/MariaDb/Transformers/BoolTransformer.js';
 import {mariaDbTestOptions, SKIP_MARIADB} from '../../helpers/mariadb.js';
 
@@ -34,6 +36,19 @@ class TestItemRepository extends DBRepository<TestItem> {
 
     public static getInstance(): TestItemRepository {
         return super.getSingleInstance(TestItem);
+    }
+
+}
+
+/**
+ * Exposes the connection options the service builds
+ */
+class OptionsMariaDBService extends MariaDBService {
+
+    public options(): DataSourceOptions {
+        const {host, port, username, password, database} = mariaDbTestOptions();
+
+        return this._getDataSourceOptions({host: host, port: port, username: username, password: password, database: database}, [], []);
     }
 
 }
@@ -165,6 +180,26 @@ describe.skipIf(SKIP_MARIADB)('MariaDB (typeorm + mysql2)', () => {
 
         expect(second).not.toBe(first);
         expect(second.isInitialized).toBe(true);
+    });
+
+    it('the service connects with an explicit utf8mb4 charset (4-byte characters survive), overridable', async() => {
+        const text = 'whale 🐋 𠀋';
+        const service = new OptionsMariaDBService(DBLoader, 'mariadb-charset', [], {migrationsRun: false, synchronize: false});
+
+        expect(service.options()).toMatchObject({charset: MariaDBService.DEFAULT_CHARSET});
+
+        await DBHelper.init(service.options(), false, 'charset-service');
+        const source = await DBHelper.getDataSource('charset-service');
+        const [vars] = await source.query('SELECT @@character_set_connection AS cs, @@collation_connection AS co');
+
+        expect(vars).toEqual({cs: 'utf8mb4', co: 'utf8mb4_unicode_ci'});
+
+        await source.query('CREATE TABLE `ft_test_utf8` (`id` int NOT NULL AUTO_INCREMENT, `text` varchar(64) NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        await source.query('INSERT INTO `ft_test_utf8` (`text`) VALUES (?)', [text]);
+        const rows = await source.query('SELECT `text` FROM `ft_test_utf8`');
+
+        expect(rows.map((r: {text: string;}) => r.text)).toEqual([text]);
+        expect(new OptionsMariaDBService(DBLoader, 'm2', [], {charset: 'utf8mb4_bin'}).options()).toMatchObject({charset: 'utf8mb4_bin'});
     });
 
 });

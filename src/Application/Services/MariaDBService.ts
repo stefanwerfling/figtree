@@ -1,4 +1,5 @@
 import {ConfigBackendOptions, ConfigDbOptionsMySql, SchemaConfigDbOptionsMySql, ServiceImportance, ServiceStatus} from 'figtree-schemas';
+import type {DataSourceOptions} from 'typeorm';
 import {ClusterMutex} from '../../Cluster/ClusterMutex.js';
 import {Config} from '../../Config/Config.js';
 import {DBHelper} from '../../Db/MariaDb/DBHelper.js';
@@ -44,6 +45,12 @@ export type MariaDBServiceOptions = {
      * How long a worker waits for the database setup of another worker (ms). Default 30 minutes.
      */
     clusterLockMaxWaitMs?: number;
+    /**
+     * Connection charset / collation. Default `utf8mb4_unicode_ci` (`MariaDBService.DEFAULT_CHARSET`), set explicitly
+     * instead of relying on the driver default (mysql2 3.x defaults to utf8mb4, older stacks connected with utf8mb3
+     * and rejected 4-byte characters such as emoji with `ER_TRUNCATED_WRONG_VALUE_FOR_FIELD`).
+     */
+    charset?: string;
 };
 
 /**
@@ -60,6 +67,11 @@ export class MariaDBService extends ServiceAbstract {
      * Default wait for the database setup of another worker (ms)
      */
     public static readonly CLUSTER_LOCK_MAX_WAIT_MS = 30 * 60 * 1000;
+
+    /**
+     * Default connection charset (full UTF-8)
+     */
+    public static readonly DEFAULT_CHARSET = 'utf8mb4_unicode_ci';
 
     /**
      * Importance
@@ -139,6 +151,33 @@ export class MariaDBService extends ServiceAbstract {
     }
 
     /**
+     * TypeORM options of the connection
+     * @param {ConfigDbOptionsMySql} mysql
+     * @param {DataSourceOptions['entities']} entities
+     * @param {DataSourceOptions['migrations']} migrations
+     * @return {DataSourceOptions}
+     * @protected
+     */
+    protected _getDataSourceOptions(mysql: ConfigDbOptionsMySql, entities: DataSourceOptions['entities'], migrations: DataSourceOptions['migrations']): DataSourceOptions {
+        return {
+            type: 'mysql',
+            host: mysql.host,
+            port: mysql.port,
+            username: mysql.username,
+            password: mysql.password,
+            database: mysql.database,
+            charset: this._options.charset ?? MariaDBService.DEFAULT_CHARSET,
+            entities: entities,
+            migrations: migrations,
+            // With a baseline configured, defer migrations out of
+            // DataSource.initialize() so the legacy schema can be stamped
+            // before any migration runs.
+            migrationsRun: this._options.baseline ? false : this._options.migrationsRun ?? true,
+            synchronize: this._options.synchronize ?? true,
+        };
+    }
+
+    /**
      * Connect, run the migrations and the setup hooks
      * @param {ConfigDbOptionsMySql} mysql
      * @protected
@@ -160,21 +199,7 @@ export class MariaDBService extends ServiceAbstract {
             migrations = [...new Set([...mixedListToArray(migrations), ...plugin.migrations])];
         }
 
-        await DBHelper.init({
-            type: 'mysql',
-            host: mysql.host,
-            port: mysql.port,
-            username: mysql.username,
-            password: mysql.password,
-            database: mysql.database,
-            entities: entities,
-            migrations: migrations,
-            // With a baseline configured, defer migrations out of
-            // DataSource.initialize() so the legacy schema can be stamped
-            // before any migration runs.
-            migrationsRun: baseline ? false : migrationsRun,
-            synchronize: this._options.synchronize ?? true,
-        });
+        await DBHelper.init(this._getDataSourceOptions(mysql, entities, migrations));
 
         if (baseline && migrationsRun) {
             await DBHelper.runMigrations(undefined, baseline);
