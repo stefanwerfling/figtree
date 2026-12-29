@@ -97,6 +97,8 @@ export { IServiceProvider, ServiceProviderService } from './Service/IServiceProv
 export { ServiceProviders } from './Service/ServiceProviders.js';
 export { CronJobProviderType } from './Service/CronJobProviderType.js';
 export { ICronJobProvider, CronJobProviderJob } from './Service/ICronJobProvider.js';
+export { CronExpression } from './Utils/Cron/CronExpression.js';
+export { CronScheduler, CronSchedulerCallback } from './Utils/Cron/CronScheduler.js';
 export { CronJobProviders, DEFAULT_CRON_ROLES } from './Service/CronJobProviders.js';
 export { PluginInformation } from './Plugins/PluginInformation.js';
 export { APlugin } from './Plugins/APlugin.js';

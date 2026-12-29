@@ -89,6 +89,8 @@ export { ServiceManager } from './Service/ServiceManager.js';
 export { ServiceProviderType } from './Service/ServiceProviderType.js';
 export { ServiceProviders } from './Service/ServiceProviders.js';
 export { CronJobProviderType } from './Service/CronJobProviderType.js';
+export { CronExpression } from './Utils/Cron/CronExpression.js';
+export { CronScheduler } from './Utils/Cron/CronScheduler.js';
 export { CronJobProviders, DEFAULT_CRON_ROLES } from './Service/CronJobProviders.js';
 export { APlugin } from './Plugins/APlugin.js';
 export { AUiPlugin } from './Plugins/AUiPlugin.js';

@@ -1,6 +1,6 @@
 import { ServiceStatus, ServiceType } from 'figtree-schemas';
-import { scheduleJob } from 'node-schedule';
 import { CLUSTER_JOB_DEFAULT_MIN_HOLD_MS, CLUSTER_JOB_DEFAULT_TTL_MS, ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
+import { CronScheduler } from '../Utils/Cron/CronScheduler.js';
 import { ServiceAbstract } from './ServiceAbstract.js';
 export class ServiceJobAbstract extends ServiceAbstract {
     _scheduler = null;
@@ -40,9 +40,17 @@ export class ServiceJobAbstract extends ServiceAbstract {
         this._runCount = 0;
         this._failCount = 0;
         this._skipCount = 0;
-        this._scheduler = scheduleJob(this._cron, async (fireDate) => {
-            await this._runTick(fireDate);
-        });
+        try {
+            this._scheduler = new CronScheduler(this._cron, async (fireDate) => {
+                await this._runTick(fireDate);
+            });
+        }
+        catch (err) {
+            this._scheduler = null;
+            this._status = ServiceStatus.Error;
+            this._inProcess = false;
+            throw err;
+        }
         this._status = ServiceStatus.Success;
         this._inProcess = false;
     }
@@ -132,14 +140,7 @@ export class ServiceJobAbstract extends ServiceAbstract {
         return this._lastSuccessAt;
     }
     getNextRun() {
-        if (this._scheduler === null) {
-            return null;
-        }
-        const next = this._scheduler.nextInvocation();
-        if (next === null || next === undefined) {
-            return null;
-        }
-        return next;
+        return this._scheduler?.nextInvocation() ?? null;
     }
     getLastDurationMs() {
         return this._lastDurationMs;
@@ -168,7 +169,9 @@ export class ServiceJobAbstract extends ServiceAbstract {
             return;
         }
         this.getLogger().info(`Job ${this.getServiceName()} invoked manually`);
-        this._scheduler.invoke();
+        this._runTick().catch((err) => {
+            this.getLogger().error(`Job ${this.getServiceName()} manual run failed`, err);
+        });
     }
 }
 //# sourceMappingURL=ServiceJobAbstract.js.map

@@ -1,10 +1,10 @@
 import { ServiceStatus, ServiceType } from 'figtree-schemas';
-import { Job } from 'node-schedule';
 import { ClusterJob, ClusterJobBodyResult, ClusterJobRunOutcome } from '../Cluster/ClusterJob.js';
 import { ClusterJobCoordinator } from '../Cluster/ClusterJobCoordinator.js';
+import { CronScheduler } from '../Utils/Cron/CronScheduler.js';
 import { ServiceAbstract } from './ServiceAbstract.js';
 export declare abstract class ServiceJobAbstract extends ServiceAbstract implements ClusterJob {
-    protected _scheduler: Job | null;
+    protected _scheduler: CronScheduler | null;
     protected _lastRun: Date | null;
     protected _cron: string;
     protected _type: ServiceType;

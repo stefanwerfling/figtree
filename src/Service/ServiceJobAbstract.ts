@@ -1,11 +1,11 @@
 import {ServiceStatus, ServiceType} from 'figtree-schemas';
-import {Job, scheduleJob} from 'node-schedule';
 import {ClusterJob, ClusterJobBodyResult, ClusterJobRunOutcome} from '../Cluster/ClusterJob.js';
 import {
     CLUSTER_JOB_DEFAULT_MIN_HOLD_MS,
     CLUSTER_JOB_DEFAULT_TTL_MS,
     ClusterJobCoordinator
 } from '../Cluster/ClusterJobCoordinator.js';
+import {CronScheduler} from '../Utils/Cron/CronScheduler.js';
 import {ServiceAbstract} from './ServiceAbstract.js';
 
 /**
@@ -17,7 +17,7 @@ export abstract class ServiceJobAbstract extends ServiceAbstract implements Clus
      * Scheduler job
      * @protected
      */
-    protected _scheduler: Job|null = null;
+    protected _scheduler: CronScheduler|null = null;
 
     /**
      * Last run
@@ -164,9 +164,17 @@ export abstract class ServiceJobAbstract extends ServiceAbstract implements Clus
         this._failCount = 0;
         this._skipCount = 0;
 
-        this._scheduler = scheduleJob(this._cron, async(fireDate?: Date): Promise<void> => {
-            await this._runTick(fireDate);
-        });
+        try {
+            this._scheduler = new CronScheduler(this._cron, async(fireDate: Date): Promise<void> => {
+                await this._runTick(fireDate);
+            });
+        } catch (err) {
+            // malformed cron: node-schedule silently never ran the job — fail visibly instead
+            this._scheduler = null;
+            this._status = ServiceStatus.Error;
+            this._inProcess = false;
+            throw err;
+        }
 
         this._status = ServiceStatus.Success;
         this._inProcess = false;
@@ -174,7 +182,7 @@ export abstract class ServiceJobAbstract extends ServiceAbstract implements Clus
 
     /**
      * One scheduler tick. Scheduled ticks get the planned `fireDate` from
-     * node-schedule; a manual `invoke()` has none.
+     * the CronScheduler; a manual `invoke()` has none.
      *
      * With a `ClusterJobCoordinator` and `_clusterExclusive`, the tick only
      * executes when this worker gets the job's cluster lock — otherwise it is
@@ -347,23 +355,12 @@ export abstract class ServiceJobAbstract extends ServiceAbstract implements Clus
     }
 
     /**
-     * Return the next planned run as predicted by node-schedule, or
-     * null when the scheduler is not currently active.
+     * Return the next planned run, or null when the scheduler is not
+     * currently active (or the cron never matches again).
      * @return {Date|null}
      */
     public getNextRun(): Date | null {
-        if (this._scheduler === null) {
-            return null;
-        }
-
-        const next = this._scheduler.nextInvocation();
-
-        if (next === null || next === undefined) {
-            return null;
-        }
-
-        // node-schedule returns a `CronDate` (Date-compatible) or null.
-        return next as Date;
+        return this._scheduler?.nextInvocation() ?? null;
     }
 
     /**
@@ -448,7 +445,11 @@ export abstract class ServiceJobAbstract extends ServiceAbstract implements Clus
         }
 
         this.getLogger().info(`Job ${this.getServiceName()} invoked manually`);
-        this._scheduler.invoke();
+
+        // fire and forget like node-schedule's `invoke()`; _runTick tracks its own errors
+        this._runTick().catch((err: unknown) => {
+            this.getLogger().error(`Job ${this.getServiceName()} manual run failed`, err);
+        });
     }
 
 }
