@@ -119,8 +119,7 @@ export class VtsSchemaCompiler {
                 if (typeof d !== 'string') {
                     return false;
                 }
-                const test = internals._options?.test;
-                return !test || test(d);
+                return !internals._options?.test || internals._options.test(d);
             },
             opaque: false
         };

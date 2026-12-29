@@ -347,9 +347,8 @@ export class VtsSchemaCompiler {
                     return false;
                 }
 
-                const test = internals._options?.test;
-
-                return !test || test(d);
+                // called as a method of the options, like StringSchema does
+                return !internals._options?.test || internals._options.test(d);
             },
             opaque: false
         };
