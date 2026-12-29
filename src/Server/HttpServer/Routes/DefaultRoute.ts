@@ -13,6 +13,7 @@ import {VtsSchemaError} from '../../../VtsExtend/VtsSchemaError.js';
 import {Session} from '../Session.js';
 import path from 'path';
 import {Schema, SchemaErrors} from 'vts';
+import {VtsSchemaCompiler} from '../../../VtsExtend/VtsSchemaCompiler.js';
 import {DefaultRouteCheckUserIsLogin, DefaultRouteCheckUserLogin} from './DefaultRouteCheckUser.js';
 import {IDefaultRoute} from './IDefaultRoute.js';
 import {RequestContext} from './RequestContext.js';
@@ -140,7 +141,7 @@ export class DefaultRoute implements IDefaultRoute {
     ): data is T {
         const errors: SchemaErrors = [];
 
-        if (schema.validate(data, errors)) {
+        if (VtsSchemaCompiler.validate(schema, data, errors)) {
             return true;
         }
 
@@ -391,7 +392,7 @@ export class DefaultRoute implements IDefaultRoute {
                 // check response --------------------------------------------------------------------------------------
                 let resultBody: unknown = result;
 
-                if (SchemaDefaultHandlerReturn.validate(result, [])) {
+                if (VtsSchemaCompiler.validate(SchemaDefaultHandlerReturn, result, [])) {
                     switch(result.type) {
                         case HandlerResultType.empty:
                             res.sendStatus(204);

@@ -5,6 +5,7 @@ import { StringHelper } from '../../../Utils/StringHelper.js';
 import { VtsSchemaError } from '../../../VtsExtend/VtsSchemaError.js';
 import { Session } from '../Session.js';
 import path from 'path';
+import { VtsSchemaCompiler } from '../../../VtsExtend/VtsSchemaCompiler.js';
 import { DefaultRouteCheckUserIsLogin } from './DefaultRouteCheckUser.js';
 import { RequestContext } from './RequestContext.js';
 import { RouteError } from './RouteError.js';
@@ -22,7 +23,7 @@ export class DefaultRoute {
     }
     isSchemaValidate(schema, data, descriptionName, throwError = true) {
         const errors = [];
-        if (schema.validate(data, errors)) {
+        if (VtsSchemaCompiler.validate(schema, data, errors)) {
             return true;
         }
         if (throwError) {
@@ -115,7 +116,7 @@ export class DefaultRoute {
                     body: body
                 });
                 let resultBody = result;
-                if (SchemaDefaultHandlerReturn.validate(result, [])) {
+                if (VtsSchemaCompiler.validate(SchemaDefaultHandlerReturn, result, [])) {
                     switch (result.type) {
                         case HandlerResultType.empty:
                             res.sendStatus(204);

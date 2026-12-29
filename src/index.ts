@@ -21,6 +21,12 @@ export {IPHelper} from './Utils/IPHelper.js';
 export {TtlCache} from './Utils/TtlCache.js';
 export {SchemaHelperSwaggerIn, SchemaHelperSwaggerReturnParam, SchemaHelper} from './Utils/SchemaHelper.js';
 
+// Vts -----------------------------------------------------------------------------------------------------------------
+export {VtsCompileOptions, VtsSchemaCompiler} from './VtsExtend/VtsSchemaCompiler.js';
+export {VtsArrayMode, VtsCheck, VtsCompiledSchema} from './VtsExtend/VtsCompiledSchema.js';
+export {VtsSchemaValidate} from './VtsExtend/VtsSchemaValidate.js';
+export {VtsSchemaError} from './VtsExtend/VtsSchemaError.js';
+
 // Crypt ---------------------------------------------------------------------------------------------------------------
 export {PemError} from './Crypto/Pem/PemError.js';
 export {PemObject} from './Crypto/Pem/PemObject.js';

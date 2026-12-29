@@ -3,6 +3,7 @@ import { ACL } from '../../../ACL/ACL.js';
 import { ClusterEvents } from '../../../Cluster/ClusterEvents.js';
 import { Logger } from '../../../Logger/Logger.js';
 import { WebSocketCloseCode } from './WebSocketCloseCode.js';
+import { VtsSchemaCompiler } from '../../../VtsExtend/VtsSchemaCompiler.js';
 const DEFAULT_HEARTBEAT_MS = 30_000;
 const DEFAULT_MAX_PAYLOAD = 1024 * 1024;
 export class WebSocketServer {
@@ -200,7 +201,7 @@ export class WebSocketServer {
         const opts = entry.options;
         if (opts.sessionSchema) {
             const errors = [];
-            if (!opts.sessionSchema.validate(req.session, errors)) {
+            if (!VtsSchemaCompiler.validate(opts.sessionSchema, req.session, errors)) {
                 this._reject(socket, 401, 'Unauthorized');
                 return;
             }
@@ -286,7 +287,7 @@ export class WebSocketServer {
         }
         if (entry.options.bodySchema) {
             const errors = [];
-            if (!entry.options.bodySchema.validate(payload, errors)) {
+            if (!VtsSchemaCompiler.validate(entry.options.bodySchema, payload, errors)) {
                 this._closeWith(ws, WebSocketCloseCode.INVALID_PAYLOAD, 'schema validation failed');
                 return;
             }

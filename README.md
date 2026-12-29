@@ -261,6 +261,23 @@ export class MyRoute extends DefaultRoute {
 | `aclRight` | Required ACL right for this route |
 | `useLocalStorage` | Enable `AsyncLocalStorage` request context |
 
+### Compiled schema validation
+
+Route and WebSocket schemas are validated through `VtsSchemaCompiler`: on first use a schema is compiled into closures (2–6× faster for valid data, measured on typical bodies and lists). Results and error lists are the same as vts — for invalid data vts validates again and collects the errors, unknown schema classes always use their own `validate()`.
+
+The compiler assumes the schema structure does not change at runtime and **freezes** every schema object it compiled (plus its item map / `or()` list): changing it afterwards throws a `TypeError` instead of silently validating against the old structure. Options (`strict`, `ignoreAdditionalItems`, string `test`) and enum objects are not frozen and are read on every call; `extend()` creates new objects, so extending at import time keeps working.
+
+Large arrays can opt in per schema to a faster index loop where the schema is defined:
+
+```typescript
+export const SchemaUserList = VtsSchemaCompiler.prepare(Vts.object({
+    statusCode: Vts.string(),
+    list: Vts.array(SchemaUser)
+}), {arrays: 'index'});
+```
+
+`arrays: 'exact'` (default) walks all own keys like vts; `'index'` (≈2× faster on large arrays) checks indices only, so own non-index properties of an array (`arr.extra = 1`) are not validated — `JSON.parse` and the query parsers never create them, and `JSON.stringify` does not send them. A product that changes schemas at runtime calls `VtsSchemaCompiler.setEnabled(false)` at start.
+
 ### Protecting against brute force
 
 ```typescript

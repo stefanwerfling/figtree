@@ -1,4 +1,5 @@
 import {Schema, SchemaErrors} from 'vts';
+import {VtsSchemaCompiler} from './VtsSchemaCompiler.js';
 import {VtsSchemaError} from './VtsSchemaError.js';
 
 /**
@@ -15,7 +16,7 @@ export class VtsSchemaValidate {
     public static validateExcept<T>(schema: Schema<T>, data: unknown): boolean {
         const errors: SchemaErrors = [];
 
-        if (schema.validate(data, errors)) {
+        if (VtsSchemaCompiler.validate(schema, data, errors)) {
             return true;
         }
 

@@ -9,6 +9,7 @@ import {Logger} from '../../../Logger/Logger.js';
 import {BaseHttpServer} from '../BaseHttpServer.js';
 import {WebSocketCloseCode} from './WebSocketCloseCode.js';
 import {WebSocketContext, WebSocketEndpoint} from './WebSocketEndpoint.js';
+import {VtsSchemaCompiler} from '../../../VtsExtend/VtsSchemaCompiler.js';
 
 /**
  * Options for `WebSocketServer`.
@@ -369,7 +370,7 @@ export class WebSocketServer {
         if (opts.sessionSchema) {
             const errors: SchemaErrors = [];
 
-            if (!opts.sessionSchema.validate(req.session, errors)) {
+            if (!VtsSchemaCompiler.validate(opts.sessionSchema, req.session, errors)) {
                 this._reject(socket, 401, 'Unauthorized');
                 return;
             }
@@ -490,7 +491,7 @@ export class WebSocketServer {
         if (entry.options.bodySchema) {
             const errors: SchemaErrors = [];
 
-            if (!entry.options.bodySchema.validate(payload, errors)) {
+            if (!VtsSchemaCompiler.validate(entry.options.bodySchema, payload, errors)) {
                 this._closeWith(ws, WebSocketCloseCode.INVALID_PAYLOAD, 'schema validation failed');
                 return;
             }
