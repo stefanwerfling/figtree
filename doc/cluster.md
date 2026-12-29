@@ -806,6 +806,53 @@ if (!passwordOk) { await failures.add(username); } else { await failures.reset(u
 ```
 - **No replay.** Pub/Sub does not retain history.
 
+### Work queue: `ClusterQueue`
+
+A work queue with **at-least-once** delivery: every message is handled by one consumer; a message whose consumer died
+is delivered again. `RedisClusterQueue` uses Redis Streams with a consumer group (Redis >= 6.2), so all workers and
+hosts on the same Redis share the queue. `MemoryClusterQueue` has the same semantics inside one process (tests, no
+cluster). There is no IPC variant: a single-host cluster that needs a shared queue uses Redis.
+
+```typescript
+import { RedisClient, RedisClusterQueue } from 'figtree';
+
+const queue = new RedisClusterQueue(RedisClient.getInstance(), 'mail', { maxAttempts: 5, visibilityMs: 30_000 });
+
+await queue.enqueue({ to: 'a@example.com' });
+await queue.enqueue({ to: 'b@example.com' }, { delayMs: 60_000 });   // not before one minute
+await queue.enqueue({ to: 'c@example.com' }, { priority: 1 });       // high lane, read first
+
+const consumer = await queue.consume(async(message) => {
+    await sendMail(message.payload);     // resolve = ack, throw = retry with backoff
+}, { concurrency: 4 });
+
+await consumer.stop();                   // stops reading, waits for running handlers
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `maxAttempts` | `5` | Deliveries before the message goes to the dead letters (handler failures and redeliveries after a crash count). |
+| `retryDelayMs` / `retryBackoff` / `maxRetryDelayMs` | `1000` / `2` / `60000` | Delay before a retry: `retryDelayMs * retryBackoff^(attempt - 1)`, capped. |
+| `visibilityMs` | `30000` | A message not renewed for this long is taken over by another consumer. Running handlers renew every `visibilityMs / 3`. |
+| `maxDeadLetters` | `10000` | Dead letters kept (oldest dropped). |
+| `namespace` / `group` | `figtree` / `workers` | Redis only: key prefix and consumer group. |
+
+`consume()` options: `concurrency` (default 1), `name` (consumer name, default host-pid-random) and `blockMs`
+(Redis: one blocking read, default 500 ms — it also bounds how late a delayed message can be). `stats()` returns
+`{ready, delayed, pending, dead}`; `deadLetters()` lists dead letters, `requeueDead(ids?)` puts them back, `purge()`
+removes everything.
+
+How it works (Redis): keys `<namespace>:queue:{<name>}:h` / `:n` (streams of the two lanes, acknowledged entries are
+deleted), `:delayed` (sorted set of delayed messages and retries, scored with the **Redis clock** — no clock skew
+between hosts) and `:dead` (capped stream). Ack, retry and dead-letter moves are one Lua script each; the hash tag
+keeps them on one slot in Redis Cluster. Every consumer reads with its own blocking connection
+(`RedisClient.duplicate()`), moves due delayed messages into the lanes and claims messages of consumers that stopped
+renewing (`XAUTOCLAIM`).
+
+Guarantees and limits: delivery is at least once — a handler that runs longer than `visibilityMs` while its event
+loop is blocked (no renewal) can run twice, so handlers must be idempotent or guard the work item themselves
+(e.g. with a `ClusterLease`). Order is FIFO per lane for one consumer with concurrency 1, otherwise not guaranteed.
+
 ## Sessions and rate limits
 
 The HTTP layer picks up the cluster SharedStore automatically (resolved via `getClusterSharedStore()`, i.e. the store behind the `ClusterRegistry` singleton):

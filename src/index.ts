@@ -90,6 +90,19 @@ export {ClusterMutex, ClusterMutexOptions} from './Cluster/ClusterMutex.js';
 export {ClusterEvents, ClusterEventHandler} from './Cluster/ClusterEvents.js';
 export {ClusterRpc, ClusterRpcHandler, ClusterRpcExposeOptions} from './Cluster/ClusterRpc.js';
 export {ClusterWindowCounter} from './Cluster/ClusterWindowCounter.js';
+export {
+    ClusterQueue,
+    ClusterQueueConsumeOptions,
+    ClusterQueueConsumer,
+    ClusterQueueDeadLetter,
+    ClusterQueueEnqueueOptions,
+    ClusterQueueHandler,
+    ClusterQueueMessage,
+    ClusterQueueOptions,
+    ClusterQueueStats
+} from './Cluster/ClusterQueue.js';
+export {MemoryClusterQueue} from './Cluster/MemoryClusterQueue.js';
+export {RedisClusterQueue, RedisClusterQueueOptions} from './Cluster/RedisClusterQueue.js';
 export {ClusterLeader, ClusterLeaderOptions, ClusterLeaderCallback} from './Cluster/ClusterLeader.js';
 export {
     setupClusterRegistryFromConfig,
