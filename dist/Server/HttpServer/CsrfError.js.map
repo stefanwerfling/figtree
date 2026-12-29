@@ -1,0 +1,1 @@
+{"version":3,"file":"CsrfError.js","sourceRoot":"","sources":["../../../src/Server/HttpServer/CsrfError.ts"],"names":[],"mappings":"AAGA,MAAM,OAAO,SAAU,SAAQ,KAAK;IAEhB,IAAI,GAAG,eAAe,CAAC;IAEvB,MAAM,GAAG,GAAG,CAAC;IAEb,UAAU,GAAG,GAAG,CAAC;IAEjC;QACI,KAAK,CAAC,oBAAoB,CAAC,CAAC;QAC5B,IAAI,CAAC,IAAI,GAAG,WAAW,CAAC;IAC5B,CAAC;CAEJ"}

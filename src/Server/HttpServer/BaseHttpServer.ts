@@ -1,4 +1,3 @@
-import csurf from 'csurf';
 import {ConfigBackendOptions, DefaultReturn, StatusCodes} from 'figtree-schemas';
 import fs from 'node:fs/promises';
 import https from 'https';
@@ -13,6 +12,8 @@ import {PemHelper} from '../../Crypto/PemHelper.js';
 import {Logger} from '../../Logger/Logger.js';
 import {PluginManager} from '../../Plugins/PluginManager.js';
 import {FileHelper} from '../../Utils/FileHelper.js';
+import {CsrfError} from './CsrfError.js';
+import {CsrfProtection} from './CsrfProtection.js';
 import {HttpMiddlewareProviders} from './HttpMiddlewareProviders.js';
 import {IDefaultRoute} from './Routes/IDefaultRoute.js';
 import {SharedStoreSessionStore} from './SharedStoreSessionStore.js';
@@ -397,18 +398,23 @@ export class BaseHttpServer {
 
         // -------------------------------------------------------------------------------------------------------------
 
-        if (this._csrf) {
-            this._express.use(csurf({ cookie: this._csrf.cookie }));
-        }
-
-        // -------------------------------------------------------------------------------------------------------------
-
         if (this._session) {
             if (this._sessionParser === null) {
                 throw new Error('Session isnt init!');
             }
 
             this._express.use(this._sessionParser);
+        }
+
+        // -------------------------------------------------------------------------------------------------------------
+
+        // after the session: with `cookie: false` the secret lives in the session
+        if (this._csrf) {
+            if (!this._csrf.cookie && !this._session) {
+                throw new Error('CSRF with cookie: false needs the session (set the session option or cookie: true)');
+            }
+
+            this._express.use(CsrfProtection.middleware({cookie: this._csrf.cookie}));
         }
     }
 
@@ -422,7 +428,7 @@ export class BaseHttpServer {
         }
 
         // add error handling
-        this._express.use((error: any, _request: Request, response: Response, _next: NextFunction): void => {
+        this._express.use((error: any, request: Request, response: Response, _next: NextFunction): void => {
             const err = error instanceof Error ? error : new Error(String(error));
 
             if (err instanceof SyntaxError && 'body' in err) {
@@ -434,6 +440,18 @@ export class BaseHttpServer {
                 };
 
                 response.status(400).json(resulte);
+                return;
+            }
+
+            if (err instanceof CsrfError) {
+                Logger.getLogger().warn(`CSRF token rejected: ${request.method} ${request.path}`);
+
+                const resulte: DefaultReturn = {
+                    statusCode: StatusCodes.FORBIDDEN,
+                    msg: 'Invalid CSRF token'
+                };
+
+                response.status(403).json(resulte);
                 return;
             }
 

@@ -78,6 +78,8 @@ export { SharedStoreRateLimitStore, SharedStoreRateLimitStoreOptions } from './S
 export { HttpRouteLoader, HttpRouteLoaderType } from './Server/HttpServer/HttpRouteLoader.js';
 export { BaseHttpCertKey, BaseHttpServerOptionCrypt, BaseHttpServerOptionSession, BaseHttpServerOptionProxy, BaseHttpServerOptionCsrf, BaseHttpServerOptions, BaseHttpServer } from './Server/HttpServer/BaseHttpServer.js';
 export { HttpServer } from './Server/HttpServer/HttpServer.js';
+export { CsrfProtection, CsrfProtectionOptions } from './Server/HttpServer/CsrfProtection.js';
+export { CsrfError } from './Server/HttpServer/CsrfError.js';
 export { USHttpServerOptions, USHttpServer } from './Server/HttpServer/USHttpServer.js';
 export { ViteHttpServerOptions, ViteHttpServer } from './Server/HttpServer/ViteHttpServer.js';
 export { HttpUploadChunkInfo, FnHttpUploadHandleSuccess, HttpUpload } from './Server/HttpServer/HttpUpload.js';

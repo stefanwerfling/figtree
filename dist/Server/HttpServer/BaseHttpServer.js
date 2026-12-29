@@ -1,4 +1,3 @@
-import csurf from 'csurf';
 import { StatusCodes } from 'figtree-schemas';
 import fs from 'node:fs/promises';
 import https from 'https';
@@ -13,6 +12,8 @@ import { PemHelper } from '../../Crypto/PemHelper.js';
 import { Logger } from '../../Logger/Logger.js';
 import { PluginManager } from '../../Plugins/PluginManager.js';
 import { FileHelper } from '../../Utils/FileHelper.js';
+import { CsrfError } from './CsrfError.js';
+import { CsrfProtection } from './CsrfProtection.js';
 import { HttpMiddlewareProviders } from './HttpMiddlewareProviders.js';
 import { SharedStoreSessionStore } from './SharedStoreSessionStore.js';
 export class BaseHttpServer {
@@ -109,21 +110,24 @@ export class BaseHttpServer {
         this._express.use(bodyParser.urlencoded({ extended: true, limit: this._bodyLimit }));
         this._express.use(bodyParser.json({ limit: this._bodyLimit }));
         this._express.use(cookieParser());
-        if (this._csrf) {
-            this._express.use(csurf({ cookie: this._csrf.cookie }));
-        }
         if (this._session) {
             if (this._sessionParser === null) {
                 throw new Error('Session isnt init!');
             }
             this._express.use(this._sessionParser);
         }
+        if (this._csrf) {
+            if (!this._csrf.cookie && !this._session) {
+                throw new Error('CSRF with cookie: false needs the session (set the session option or cookie: true)');
+            }
+            this._express.use(CsrfProtection.middleware({ cookie: this._csrf.cookie }));
+        }
     }
     _initExpressUseAfter() {
         if (this._express === undefined) {
             throw new Error('Express isnt init!');
         }
-        this._express.use((error, _request, response, _next) => {
+        this._express.use((error, request, response, _next) => {
             const err = error instanceof Error ? error : new Error(String(error));
             if (err instanceof SyntaxError && 'body' in err) {
                 Logger.getLogger().warn('Invalid JSON received:', err.message);
@@ -132,6 +136,15 @@ export class BaseHttpServer {
                     msg: 'Invalid JSON payload'
                 };
                 response.status(400).json(resulte);
+                return;
+            }
+            if (err instanceof CsrfError) {
+                Logger.getLogger().warn(`CSRF token rejected: ${request.method} ${request.path}`);
+                const resulte = {
+                    statusCode: StatusCodes.FORBIDDEN,
+                    msg: 'Invalid CSRF token'
+                };
+                response.status(403).json(resulte);
                 return;
             }
             Logger.getLogger().error(err.stack || err.message);

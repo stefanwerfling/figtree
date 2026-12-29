@@ -7,11 +7,11 @@ export class Session {
 
     /**
      * Is the User login by session data check
-     * @param {SessionData} session
+     * @param {SessionData|undefined} session undefined when the server runs without session
      * @return {boolean}
      */
-    public static isUserLogin(session: SessionData): boolean {
-        return session.user?.isLogin;
+    public static isUserLogin(session: SessionData | undefined): boolean {
+        return session?.user?.isLogin === true;
     }
 
     /**

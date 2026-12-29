@@ -36,7 +36,7 @@ Install peer dependencies for the features you use:
 
 ```bash
 # Core (always required)
-npm install express express-rate-limit express-session helmet cookie-parser csurf async-exit-hook winston winston-daily-rotate-file uuid ets vts
+npm install express express-rate-limit express-session helmet cookie-parser async-exit-hook winston winston-daily-rotate-file ets vts
 
 # MariaDB
 npm install typeorm mysql2
@@ -353,6 +353,8 @@ protected override _getSessionStore(): Store {
 ```
 
 The store passed to `RedisSharedStore` must be connected before the first request (`await store.init()`).
+
+**CSRF:** `httpserver.csrf: {cookie: true}` keeps the secret in an httpOnly cookie (`_csrf`), `{cookie: false}` in the session (needs a store that keeps anonymous sessions — not `DbSessionStore`). GET / HEAD / OPTIONS pass and hand out a token in the readable cookie `XSRF-TOKEN` (also `req.csrfToken()`); every other method must send it back in `X-CSRF-Token` / `X-XSRF-Token` (axios and Angular do this automatically) or the body field `_csrf`, otherwise `403 {statusCode: "403", msg: "Invalid CSRF token"}`.
 
 **Sessions in MariaDB:** `DbSessionStore` keeps only logged-in sessions (`session.user.isLogin`) in the table `http_session` — logins survive a restart and are shared by all workers and hosts without a SharedStore. Add the entity `HttpSession` and the migration `CreateTableHttpSession0000000000002` (`CREATE TABLE IF NOT EXISTS`) to your `DBLoader`, return `new DbSessionStore()` from `_getSessionStore()`, and end the sessions of a locked user with `HttpSessionRepository.getInstance().removeByUser(unid)`. Expired rows are swept hourly.
 
